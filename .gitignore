@@ -1,3 +1,4 @@
 third_party/cef_*
 binpack
 cmake-build-debug*
+.idea
