@@ -32,6 +32,7 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
+#include <wlr/types/wlr_touch.h>
 
 #include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -163,6 +164,12 @@ enum tinywl_cursor_mode {
 };
 
 struct tinywl_server {
+	struct wl_listener cursor_touch_down;
+	struct wl_listener cursor_touch_up;
+	struct wl_listener cursor_touch_motion;
+	struct wl_listener cursor_touch_frame;
+	bool has_touch;
+
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
 	struct wlr_renderer *renderer;
@@ -514,6 +521,18 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 				toggle_outputs(keyboard->server);
 				return;
 			}
+			if (syms[i] == XKB_KEY_XF86AudioMute) {
+				toggle_outputs(keyboard->server);
+				return;
+			}
+			if (syms[i] == XKB_KEY_XF86AudioRaiseVolume) {
+				toggle_outputs(keyboard->server);
+				return;
+			}
+			if (syms[i] == XKB_KEY_XF86AudioLowerVolume) {
+				toggle_outputs(keyboard->server);
+				return;
+			}
 		}
 	}
 
@@ -584,18 +603,26 @@ static void server_new_input(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, server, new_input);
 	struct wlr_input_device *device = data;
 	switch (device->type) {
-	case WLR_INPUT_DEVICE_KEYBOARD:
-		server_new_keyboard(server, device);
-		break;
-	case WLR_INPUT_DEVICE_POINTER:
-		server_new_pointer(server, device);
-		break;
-	default:
-		break;
+		case WLR_INPUT_DEVICE_KEYBOARD:
+			server_new_keyboard(server, device);
+			break;
+		case WLR_INPUT_DEVICE_POINTER:
+			server_new_pointer(server, device);
+			break;
+		case WLR_INPUT_DEVICE_TOUCH:
+			wlr_cursor_attach_input_device(server->cursor, device);
+			server->has_touch = true;
+			break;
+		default:
+			break;
 	}
+
 	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
 	if (!wl_list_empty(&server->keyboards)) {
 		caps |= WL_SEAT_CAPABILITY_KEYBOARD;
+	}
+	if (server->has_touch) {
+		caps |= WL_SEAT_CAPABILITY_TOUCH;
 	}
 	wlr_seat_set_capabilities(server->seat, caps);
 }
@@ -773,6 +800,68 @@ static void server_cursor_frame(struct wl_listener *listener, void *data) {
 	struct tinywl_server *server =
 		wl_container_of(listener, server, cursor_frame);
 	wlr_seat_pointer_notify_frame(server->seat);
+}
+
+static void server_cursor_touch_down(struct wl_listener *listener, void *data) {
+	if (!video) {
+		return;
+	}
+	struct tinywl_server *server =
+		wl_container_of(listener, server, cursor_touch_down);
+	struct wlr_touch_down_event *event = data;
+
+	double lx, ly;
+	wlr_cursor_absolute_to_layout_coords(server->cursor, &event->touch->base,
+		event->x, event->y, &lx, &ly);
+
+	double sx, sy;
+	struct wlr_surface *surface = NULL;
+	struct tinywl_toplevel *toplevel = desktop_toplevel_at(server, lx, ly,
+		&surface, &sx, &sy);
+
+	if (toplevel) {
+		focus_toplevel(toplevel);
+	}
+	if (surface) {
+		wlr_seat_touch_notify_down(server->seat, surface,
+			event->time_msec, event->touch_id, sx, sy);
+	}
+}
+
+static void server_cursor_touch_up(struct wl_listener *listener, void *data) {
+	struct tinywl_server *server =
+		wl_container_of(listener, server, cursor_touch_up);
+	struct wlr_touch_up_event *event = data;
+
+	wlr_seat_touch_notify_up(server->seat, event->time_msec, event->touch_id);
+}
+
+static void server_cursor_touch_motion(struct wl_listener *listener, void *data) {
+	if (!video) {
+		return;
+	}
+	struct tinywl_server *server =
+		wl_container_of(listener, server, cursor_touch_motion);
+	struct wlr_touch_motion_event *event = data;
+
+	double lx, ly;
+	wlr_cursor_absolute_to_layout_coords(server->cursor, &event->touch->base,
+		event->x, event->y, &lx, &ly);
+
+	double sx, sy;
+	struct wlr_surface *surface = NULL;
+	desktop_toplevel_at(server, lx, ly, &surface, &sx, &sy);
+
+	if (surface) {
+		wlr_seat_touch_notify_motion(server->seat, event->time_msec,
+			event->touch_id, sx, sy);
+	}
+}
+
+static void server_cursor_touch_frame(struct wl_listener *listener, void *data) {
+	struct tinywl_server *server =
+		wl_container_of(listener, server, cursor_touch_frame);
+	wlr_seat_touch_notify_frame(server->seat);
 }
 
 /* -------------------------------------------------------------------------
@@ -1188,6 +1277,15 @@ int twl_run(const char *startup_cmd, const twl_callbacks *callbacks) {
 	server.cursor_frame.notify = server_cursor_frame;
 	wl_signal_add(&server.cursor->events.frame, &server.cursor_frame);
 
+	server.cursor_touch_down.notify = server_cursor_touch_down;
+	wl_signal_add(&server.cursor->events.touch_down, &server.cursor_touch_down);
+	server.cursor_touch_up.notify = server_cursor_touch_up;
+	wl_signal_add(&server.cursor->events.touch_up, &server.cursor_touch_up);
+	server.cursor_touch_motion.notify = server_cursor_touch_motion;
+	wl_signal_add(&server.cursor->events.touch_motion, &server.cursor_touch_motion);
+	server.cursor_touch_frame.notify = server_cursor_touch_frame;
+	wl_signal_add(&server.cursor->events.touch_frame, &server.cursor_touch_frame);
+
 	wl_list_init(&server.keyboards);
 	server.new_input.notify = server_new_input;
 	wl_signal_add(&server.backend->events.new_input, &server.new_input);
@@ -1243,6 +1341,11 @@ int twl_run(const char *startup_cmd, const twl_callbacks *callbacks) {
 	}
 
 	wl_display_destroy_clients(server.wl_display);
+
+	wl_list_remove(&server.cursor_touch_down.link);
+	wl_list_remove(&server.cursor_touch_up.link);
+	wl_list_remove(&server.cursor_touch_motion.link);
+	wl_list_remove(&server.cursor_touch_frame.link);
 
 	wl_list_remove(&server.new_xdg_toplevel.link);
 	wl_list_remove(&server.new_xdg_popup.link);
