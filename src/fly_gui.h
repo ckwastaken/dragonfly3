@@ -9,12 +9,14 @@
 #include "include/wrapper/cef_helpers.h"
 #include "include/cef_version_info.h"
 #include <filesystem>
+#include <list>
 
 #include "fly_resourcemanager.cpp"
 #include "fly_processmessage.h"
 #include "fly_displayhandler.cpp"
 #include "fly_rendermanager.cpp"
 #include "keybinds.h"
+#include "twlconnector.h"
 #include "include/cef_render_process_handler.h"
 
 void load(const std::string& url);
@@ -92,6 +94,9 @@ public:
     bool DoClose(CefRefPtr<CefBrowser> browser) override {
         return false;
     }
+
+    std::list<CefRefPtr<CefBrowser>> browser_list_;
+
 
     void OnBeforeClose(CefRefPtr<CefBrowser> browser) override {
         CefQuitMessageLoop();

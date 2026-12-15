@@ -15,6 +15,23 @@
 #include <unistd.h>
 CefRefPtr<CefBrowser> g_browser;
 
+std::filesystem::path get_home_dir() {
+#ifdef _WIN32
+    const char* home = std::getenv("USERPROFILE");
+    if (!home) {
+        // Fallback for older Windows setups
+        const char* drive = std::getenv("HOMEDRIVE");
+        const char* path = std::getenv("HOMEPATH");
+        if (drive && path) {
+            return std::filesystem::path(std::string(drive) + path);
+        }
+    }
+#else
+    const char* home = std::getenv("HOME");
+#endif
+    return home ? std::filesystem::path(home) : std::filesystem::path{};
+}
+
 void load(const std::string& url) {
     if (g_browser && g_browser->GetMainFrame()) {
         g_browser->GetMainFrame()->LoadURL(url);
@@ -60,7 +77,8 @@ public:
         CefString(&browser_settings.serif_font_family) = font;
 
         FTM::InitalizationLogic(client, browser_settings);
-        FTM::New("https://google.com");
+        // FTM::New("file:" + std::filesystem::current_path().string() + "/Packages/UXNature/index.html");
+        FTM::New("file:" + get_home_dir().string());
     }
 
 private:

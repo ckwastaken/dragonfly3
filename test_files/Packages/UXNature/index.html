@@ -1,0 +1,3110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Home</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/svg" href="home.svg">
+  <style>
+    :root {
+      --clock-size: 100%;
+      --icon-size: 70px;
+      --icon-radius: 8px;
+      --vw: 100vw;
+      --vh: 100vh;
+      --shell-icon-rx: 100px;
+      --shell-icon-ry: 180px;
+      --morph-duration: 300ms;
+      --fade-open-duration: 180ms;
+      --fade-close-duration: 210ms;
+      --switcher-scale: 0.36;
+      --card-w: 220px;
+      --card-h: 420px;
+      --card-gap: 24px;
+      --card-top: 96px;
+      --bg-deep: #060913;
+      --surface-panel: black;
+      --border-subtle: rgba(255, 255, 255, 0.15);
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #34d399;
+      --text-primary: white;
+      --text-muted: white;
+      --font-sans: Geist, Inter, Helvetica, sans-serif;
+      --font-mono: monospace;
+    }
+
+    @media (min-width: 600px) {
+      :root {
+        --icon-size: 74px;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: black;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Static starry deep-space wallpaper — ZERO filter:blur(), ZERO backdrop-filter, ZERO box-shadow */
+    .os-wallpaper {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      contain: strict;
+      /*
+      background:
+        radial-gradient(1.5px 1.5px at 14% 12%, rgba(255, 255, 255, 0.9) 0%, transparent 100%),
+        radial-gradient(1px 1px at 28% 8%, rgba(255, 255, 255, 0.75) 0%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 46% 18%, rgba(255, 255, 255, 0.85) 0%, transparent 100%),
+        radial-gradient(1px 1px at 67% 10%, rgba(255, 255, 255, 0.7) 0%, transparent 100%),
+        radial-gradient(2px 2px at 82% 15%, rgba(255, 255, 255, 0.92) 0%, transparent 100%),
+        radial-gradient(1px 1px at 91% 24%, rgba(255, 255, 255, 0.65) 0%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 19% 26%, rgba(255, 255, 255, 0.68) 0%, transparent 100%),
+        radial-gradient(1px 1px at 58% 6%, rgba(255, 255, 255, 0.8) 0%, transparent 100%),
+        radial-gradient(circle at 22% 16%, rgba(56, 189, 248, 0.22) 0%, transparent 46%),
+        radial-gradient(circle at 78% 22%, rgba(99, 102, 241, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.32) 0%, transparent 55%),
+        linear-gradient(180deg, #050814 0%, #0d1b38 56%, #244b6b 86%, #3b6984 100%);
+        */
+      background-image: url("night_snow_bokeh_snowflakes.jpg");
+      background-size: cover;
+      background-position-x: center;
+      filter:
+    }
+
+    .os-wallpaper::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 200px rgba(0, 0, 0, 1);
+      pointer-events: none; /* Lets users right-click or interact with the image */
+    }
+
+    /* Hardware-composited dimmer overlay so #home-stage never scales or re-rasterizes */
+    #backdrop-dimmer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(0, 0, 0, 0.9);
+      opacity: 0;
+      pointer-events: none;
+      will-change: opacity;
+      contain: strict;
+      transition: opacity var(--morph-duration) cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #backdrop-dimmer.no-transition {
+      transition: none !important;
+    }
+
+    .status-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      z-index: 55;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      contain: layout style;
+    }
+
+    .status-left,
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-clock {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .pill-badge {
+      background: var(--surface-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 3px 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .pill-center {
+      display: none;
+    }
+
+    .switcher-quick-btn {
+      display: none;
+      color: #7dd3fc;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .switcher-quick-btn:active {
+      background: transparent;
+    }
+
+    .dot-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      flex-shrink: 0;
+    }
+
+    .speed-toggle-group {
+      background: var(--surface-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      display: none;
+    }
+
+    .speed-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .speed-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+    }
+
+    /* Completely static homescreen stage — transform: none ALWAYS to avoid full-screen layer re-rasterization */
+    #home-stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 56px 18px 0px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform: none !important;
+      contain: layout style;
+      transition: opacity 220ms linear;
+    }
+
+    #home-stage.app-active {
+      pointer-events: none;
+    }
+
+    #home-stage.switcher-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Vertically scrollable container for the Homescreen App Grid */
+    #main-app-grid-scroll {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      scrollbar-width: none;
+      padding: 8px 0 36px;
+    }
+
+    #main-app-grid-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Main 4-Column CSS Grid for Homescreen Icons */
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px 12px;
+      width: 100%;
+      justify-items: center;
+      align-content: start;
+      margin-top: 4px;
+    }
+
+    /* Bottom 4-Column CSS Grid Dock — ZERO box-shadow */
+    .app-dock {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: var(--icon-radius);
+      background: rgba(22, 32, 51, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      justify-items: center;
+      align-items: center;
+    }
+
+    .app-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .app-icon {
+      border-radius: var(--icon-radius);
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      transform: none !important;
+      touch-action: pan-y;
+    }
+
+    .app-icon:focus-visible {
+      background-color: orange;
+      outline: none;
+    }
+
+    /* Red os Notification Badge on Homescreen & Switcher Icons */
+    .os-badge {
+      position: absolute;
+      top: -6px;
+      right: -10px;
+      z-index: 6;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 22px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* Green running dot under Homescreen icons that have a dynamically created .app-window alive */
+    .live-task-dot {
+      position: absolute;
+      bottom: -3px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 3px;
+      background: var(--accent-emerald);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .app-icon.is-running .live-task-dot {
+      opacity: 0.5;
+    }
+
+    /* Stationary coordinate slot shared by the ghost target hint and live icon artwork */
+    .icon-stage-slot {
+      position: relative;
+      width: var(--icon-size);
+      height: var(--icon-size);
+      border-radius: var(--icon-radius);
+      transform: none !important;
+      flex-shrink: 0;
+      contain: strict;
+    }
+
+    .slot-hint-layer {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--icon-radius);
+      border: 2px dashed rgba(56, 189, 248, 0.78);
+      background: rgba(15, 23, 42, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .slot-hint-ghost-art {
+      position: absolute;
+      inset: 2px;
+      border-radius: calc(var(--icon-radius) - 2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.38;
+      overflow: hidden;
+    }
+
+    .slot-hint-ghost-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .slot-hint-reticle {
+      position: relative;
+      z-index: 2;
+      width: 8px;
+      height: 8px;
+      border-radius: var(--icon-radius);
+      background: var(--accent-cyan);
+    }
+
+    .app-icon.is-open .slot-hint-layer {
+      opacity: 1;
+    }
+
+    .app-icon.is-open.ready-to-suck .slot-hint-layer {
+      border-color: #7dd3fc;
+      background: rgba(14, 116, 144, 0.45);
+    }
+
+    .app-icon.is-open.ready-to-suck .slot-hint-ghost-art {
+      opacity: 0.72;
+    }
+
+    /* ZERO box-shadow on icons for low-end Adreno/Mali fill-rate efficiency */
+    .icon-artwork {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--icon-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /*
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: #1e293b;
+      */
+      overflow: hidden;
+      transform: none !important;
+    }
+
+    .icon-artwork img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    .app-icon:active .icon-artwork {
+      opacity: 0.8;
+    }
+
+    .app-icon.is-open .icon-artwork {
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+
+    .icon-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #f1f5f9;
+      text-align: center;
+      max-width: 78px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /*
+     * ============================================================================
+     * DYNAMIC PER-APP WINDOW STAGE (#app-windows-stage & .app-window)
+     * Each opened app dynamically creates its own .app-window + <iframe> once.
+     * In the App Switcher, these exact .app-window elements scale to 0.56!
+     * ============================================================================
+     */
+    #app-windows-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      overflow: hidden;
+      contain: strict;
+    }
+
+    .app-window {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: var(--vw);
+      height: var(--vh);
+      z-index: 40;
+      overflow: hidden;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      background: black;
+      transform-origin: 0 0;
+      will-change: transform, opacity;
+      contain: layout style paint;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      transform: translate3d(0px, 0px, 0px) scale3d(1, 1, 1);
+      transition:
+              transform var(--morph-duration) cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 200ms linear;
+    }
+
+    .app-window.is-visible {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .app-window.is-foreground {
+      z-index: 44;
+    }
+
+    .app-window.is-switcher-card {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 42;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .app-window.no-transition {
+      transition: none !important;
+    }
+
+    /* Static border-radius modes applied only at state boundaries */
+    .app-window.radius-icon {
+      border-radius: var(--icon-radius);
+    }
+
+    .app-window.radius-drag {
+      border-radius: var(--icon-radius);
+    }
+
+    .app-window.radius-switcher {
+      border-radius: var(--icon-radius);
+    }
+
+    .app-window.radius-open {
+      border-radius: 0px;
+    }
+
+    /*
+     * a) .window-status-bar inside each dynamically created .app-window
+     * Shows PNG icon, app title, live <iframe id="iframe-..."> badge, and controls.
+     */
+    .window-status-bar {
+      height: 82px;
+      padding: 42px 12px 0;
+      background: black;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* When scaled down in the App Switcher, show a clean os-style status header on the card */
+    .app-window.is-switcher-card .window-status-bar {
+      height: 46px;
+      padding: 0 14px;
+      background: #090d16;
+    }
+
+    .window-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .window-mini-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--icon-radius);
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .window-title-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .window-iframe-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      padding: 2px 7px;
+      border-radius: var(--icon-radius);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 210px;
+    }
+
+    .window-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .app-window.is-switcher-card .window-actions {
+      display: none;
+    }
+
+    .chrome-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: transparent;
+      color: #e2e8f0;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: var(--icon-radius);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .chrome-btn:active {
+      background: #334155;
+    }
+
+    .window-body {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: black;
+      overflow: hidden;
+      contain: strict;
+    }
+
+    /* b) .app-live-iframe: dynamically created per app, never reset or reparented */
+    .app-live-iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #ffffff;
+      z-index: 1;
+    }
+
+    .window-loader {
+      position: absolute;
+      inset: 0;
+      background: black;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms linear;
+    }
+
+    .window-loader.visible {
+      opacity: 1;
+    }
+
+    .loader-caption {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      max-width: 85%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /*
+     * c) .window-switcher-shield: transparent pointer-capture shield inside each .app-window.
+     * Enabled only during gestures and inside the App Switcher so dragging/tapping/swiping up
+     * on the live iframe card in the switcher is never swallowed by the iframe.
+     */
+    .window-switcher-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      background: transparent;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .app-window.shield-active .window-switcher-shield,
+    .app-window.is-switcher-card .window-switcher-shield {
+      display: block;
+    }
+
+    /*
+     * d) .window-icon-overlay: opaque icon card with <img src="app.icon">
+     * Opacity is 1 ONLY when morphing to/from the Homescreen icon slot, and stays 0
+     * when entering/exiting the App Switcher so there is never an icon splash flash.
+     */
+    .window-icon-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      background: transparent;
+      overflow: hidden;
+      opacity: 0;
+      will-change: opacity;
+      contain: strict;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transition: opacity var(--fade-open-duration) linear;
+    }
+
+    /*
+    .window-icon-overlay.closing-fade {
+      transition: opacity var(--fade-close-duration) cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    */
+
+    .window-icon-overlay.no-transition {
+      transition: none !important;
+    }
+
+    .window-icon-overlay img {
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      display: block;
+      pointer-events: none;
+    }
+
+    #gesture-drag-shield {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      cursor: grabbing;
+      touch-action: none;
+    }
+
+    #gesture-drag-shield.active {
+      display: block;
+    }
+
+    /* Active foreground bottom swipe-up gesture zone */
+    #swipe-home-zone {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 54px;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 8px;
+      cursor: grab;
+      touch-action: none;
+      /*
+      background: linear-gradient(to top, rgba(9, 13, 22, 0.85) 0%, rgba(9, 13, 22, 0) 100%);
+      */
+    }
+
+    #swipe-home-zone.visible {
+      display: flex;
+    }
+
+    #swipe-home-zone:active {
+      cursor: grabbing;
+    }
+
+    /* Bottom swipe-up & hold bar on Homescreen too so user can open App Switcher anytime */
+    #homescreen-gesture-zone {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 30px;
+      z-index: 25;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 6px;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .gesture-hint-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f8fafc;
+      background: black;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 3px 11px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      display: none;
+    }
+
+    /* GPU-composited 1-second hold progress track */
+    .hold-progress-wrap {
+      width: 48px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+      display: none;
+    }
+
+    .hold-progress-wrap.active {
+      display: inline-block;
+    }
+
+    .hold-progress-bar {
+      width: 100%;
+      height: 100%;
+      background: #38bdf8;
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .home-indicator-pill {
+      width: 138px;
+      height: 5px;
+      border-radius: 999px;
+      background: transparent;
+    }
+
+    .home-indicator-pill.threshold-reached {
+      background: transparent;
+    }
+
+    .home-indicator-pill.switcher-ready {
+      background: #34d399;
+    }
+
+    /*
+     * ============================================================================
+     * os 7/8 MULTITASKING APP SWITCHER STAGE & SYNCHRONIZED ICON STRIP
+     * The cards themselves are the live .app-window elements in #app-windows-stage
+     * scaled via scale3d(0.56, 0.56, 1). #app-switcher renders the synchronized
+     * #switcher-icons-strip underneath the live .app-window cards.
+     * ============================================================================
+     */
+    #app-switcher {
+      position: fixed;
+      inset: 0;
+      z-index: 38;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+      contain: strict;
+      will-change: opacity;
+      transition: opacity 200ms linear;
+    }
+
+    #app-switcher.visible {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .switcher-top-hint {
+      position: absolute;
+      top: 54px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: rgba(248, 250, 252, 0.8);
+      pointer-events: none;
+      letter-spacing: 0.01em;
+    }
+
+    #switcher-icons-strip {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: var(--card-gap);
+      pointer-events: none;
+      will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transform: translate3d(0px, 0px, 0px);
+      transition: transform var(--morph-duration) cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #switcher-icons-strip.no-transition {
+      transition: none !important;
+    }
+
+    .switcher-icon-slot {
+      width: var(--card-w);
+      padding-top: calc(var(--card-top) + var(--card-h) + 20px);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .switcher-icon-box {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      border-radius: var(--icon-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /*
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      */
+    }
+
+    .switcher-icon-art {
+      width: 100%;
+      height: 100%;
+      border-radius: var(--icon-radius);
+      overflow: hidden;
+      display: block;
+    }
+
+    .switcher-icon-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    .switcher-app-title {
+      font-size: 16px;
+      font-weight: 400;
+      color: #ffffff;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    #switcher-empty-state {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #switcher-empty-state.visible {
+      display: flex;
+    }
+
+    /* Lightweight JSON Config Modal */
+    #json-config-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(3, 7, 18, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #json-config-modal.visible {
+      display: flex;
+    }
+
+    .json-modal-panel {
+      width: 100%;
+      max-width: 520px;
+      background: black;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .json-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .json-modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .json-modal-subtitle {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    #json-config-textarea {
+      width: 100%;
+      height: 250px;
+      background: #020617;
+      color: #38bdf8;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      resize: vertical;
+      user-select: text;
+    }
+
+    .json-modal-error {
+      font-size: 11.5px;
+      color: #f87171;
+      min-height: 16px;
+    }
+
+    .json-modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+
+  <style>
+    /* Styles for the clock */
+    /* Outer Heavy Steel Bezel */
+    .clock-bezel {
+      position: relative;
+      width: var(--clock-size);
+      height: var(--clock-size);
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f0f3f5 0%, #9aa0a6 25%, #3c4043 50%, #9aa0a6 75%, #f0f3f5 100%);
+      box-shadow:
+              inset 0 2px 4px rgba(255, 255, 255, 0.8),
+              inset 0 -4px 10px rgba(0, 0, 0, 0.6);
+      padding: 4px; /* Bezel thickness */
+      box-sizing: border-box;
+      transform: scale(0.85);
+    }
+
+    /* Recessed Dial Layer */
+    .clock-dial {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle, #1a2129 0%, #0d1115 100%);
+      box-shadow:
+              inset 0 10px 20px rgba(0, 0, 0, 0.85),
+              inset 0 -3px 10px rgba(255, 255, 255, 0.05),
+              0 2px 2px rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    /* Central Floating Hands Mechanism */
+    .hand {
+      position: absolute;
+      bottom: 50%;
+      left: 50%;
+      transform-origin: bottom center;
+      border-radius: 4px;
+      /* Dynamic 3D depth hand shadows casting onto the dial text */
+      filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.6));
+      will-change: transform;
+    }
+
+    .hour-hand {
+      width: 3px;
+      height: 20px;
+      background: linear-gradient(to top, #ffffff 0%, #d2d7df 100%);
+      margin-left: -2.5px;
+      z-index: 3;
+    }
+
+    .minute-hand {
+      width: 2px;
+      height: 30px;
+      background: linear-gradient(to top, #ffffff 0%, #e8eaed 100%);
+      margin-left: -2px;
+      z-index: 4;
+    }
+
+    .second-hand {
+      width: 2px;
+      height: 100%;
+      background: #ff3b30;
+      margin-left: -1px;
+      z-index: 5;
+      border-radius: 0;
+    }
+
+    /* Real Metallic Center Cap */
+    .center-cap {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: conic-gradient(from 0deg, #f0f3f5, #9aa0a6, #3c4043, #9aa0a6, #f0f3f5);
+      border-radius: 50%;
+      top: calc(50% - 8px);
+      left: calc(50% - 8px);
+      z-index: 10;
+      box-shadow:
+              0 2px 4px rgba(0, 0, 0, 0.5),
+              inset 0 1px 1px rgba(255, 255, 255, 0.6);
+    }
+
+    /* Curved Glass Lens Reflection Overlay */
+    .glass-glare {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: linear-gradient(140deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 40%, rgba(255,255,255,0) 41%);
+      pointer-events: none;
+      z-index: 20;
+    }
+  </style>
+</head>
+
+<body>
+<div class="os-wallpaper"></div>
+<div id="backdrop-dimmer"></div>
+<div id="gesture-drag-shield"></div>
+
+<header class="status-header">
+  <div class="status-left">
+    <span id="status-clock" class="status-clock">3:05 PM</span>
+    <button type="button" id="open-switcher-btn" class="pill-badge switcher-quick-btn" title="Open os App Switcher (or swipe up & hold 1s)">
+      <span class="dot-indicator"></span>
+      <span id="switcher-count-label">Switcher (0 Iframes)</span>
+    </button>
+  </div>
+
+  <div class="pill-badge pill-center">
+    <span id="island-dot" class="dot-indicator" style="background: #38bdf8;"></span>
+    <span id="island-status" class="island-text">Tap an icon to create its iframe</span>
+  </div>
+
+  <div class="status-right">
+    <button type="button" id="open-json-modal-btn" class="pill-badge switcher-quick-btn" title="Edit apps.json (PNG icons + iframe URLs)">
+      <span>JSON Config</span>
+    </button>
+
+    <div class="speed-toggle-group" role="group" aria-label="Animation Speed">
+      <button type="button" data-speed="1" class="speed-btn active">1x</button>
+      <button type="button" data-speed="4" class="speed-btn" title="0.25x Slow Motion">0.25x</button>
+    </div>
+  </div>
+</header>
+
+<main id="home-stage">
+  <!-- Vertically Scrollable 4-Column Main App Grid (populated dynamically from JSON) -->
+  <div id="main-app-grid-scroll">
+    <section id="main-app-grid" class="app-grid" aria-label="Apps"></section>
+  </div>
+
+  <div class="home-bottom-area">
+    <div class="page-dots" aria-hidden="true">
+      <span class="page-dot active"></span>
+      <span class="page-dot"></span>
+    </div>
+  </div>
+</main>
+
+<!-- Homescreen bottom swipe-up & hold 1s gesture zone -->
+<div id="homescreen-gesture-zone" title="Swipe up and hold 1 second to open App Switcher">
+  <div class="home-indicator-pill" style="opacity: 0.45;"></div>
+</div>
+
+<!--
+  os 7/8 Horizontal Multitasking App Switcher Backdrop & Synchronized Icon Footer Strip.
+  The live app cards above the icons ARE the actual .app-window DOM elements in #app-windows-stage!
+-->
+<section id="app-switcher" aria-label="App Switcher">
+  <div class="switcher-top-hint">Swipe to close</div>
+  <div id="switcher-icons-strip"></div>
+  <div id="switcher-empty-state">
+    <div style="font-size: 15px; font-weight: 600; color: #f8fafc;">No apps are currently running</div>
+    <div style="font-size: 12px; color: #94a3b8; max-width: 300px; line-height: 1.45;">
+      Your open apps will be shown here
+    </div>
+    <div style="display: flex; gap: 8px; margin-top: 6px;">
+      <!--
+          <button type="button" id="warm-demo-apps-btn" class="chrome-btn" style="background: #0284c7; border-color: #38bdf8; color: #fff;">
+            Spawn 3 Live App Iframes
+          </button>
+      -->
+      <button type="button" id="close-empty-switcher-btn" class="chrome-btn">Home</button>
+    </div>
+  </div>
+</section>
+
+<!--
+  Dynamic Per-App Window Stage:
+  Every opened app appends its own dedicated .app-window + <iframe class="app-live-iframe"> here once.
+-->
+<div id="app-windows-stage"></div>
+
+<!-- Active Fullscreen Window Bottom Swipe-Up & Hold Bar -->
+<div id="swipe-home-zone" title="Swipe up to minimize into icon, or swipe up and hold 1 second for App Switcher">
+  <div id="gesture-hint-label" class="gesture-hint-pill">
+    <span id="gesture-hint-text">Swipe up • Hold 1s for Switcher</span>
+    <span id="hold-progress-wrap" class="hold-progress-wrap">
+        <span id="hold-progress-bar" class="hold-progress-bar"></span>
+      </span>
+  </div>
+  <div id="home-indicator-pill" class="home-indicator-pill"></div>
+</div>
+
+<!-- Live JSON Config Editor Modal -->
+<div id="json-config-modal" role="dialog" aria-modal="true" aria-labelledby="json-modal-title">
+  <div class="json-modal-panel">
+    <div class="json-modal-header">
+      <span id="json-modal-title" class="json-modal-title">App Launcher JSON Configuration (`./apps.json`)</span>
+      <button type="button" id="close-json-modal-btn" class="chrome-btn">✕</button>
+    </div>
+    <div class="json-modal-subtitle">
+      Each app uses <code>{ "id", "title", "icon" (PNG URL), "url" (iframe URL), "badge" }</code>. Opening an app dynamically creates a dedicated <code>.app-window</code> and <code>&lt;iframe&gt;</code> in <code>#app-windows-stage</code>.
+    </div>
+    <textarea id="json-config-textarea" spellcheck="false"></textarea>
+    <div id="json-modal-error" class="json-modal-error"></div>
+    <div class="json-modal-actions">
+      <button type="button" id="reset-json-btn" class="chrome-btn">Reset to Default JSON</button>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" id="cancel-json-btn" class="chrome-btn">Cancel</button>
+        <button type="button" id="apply-json-btn" class="chrome-btn" style="background: #0284c7; border-color: #38bdf8; color: #fff;">Apply JSON</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--
+  Embedded Default Apps JSON (used automatically when ./apps.json is not served on the host).
+  Every app uses a PNG icon URL ("icon") and an iframe URL ("url").
+-->
+<script id="default-apps-json" type="application/json">
+  [
+    {
+      "id": "app-browser",
+      "title": "Internet",
+      "icon": "browser.png",
+      "url": "https://en.m.wikipedia.org/wiki/web_browser",
+      "dock": false
+    },
+    {
+      "id": "app-phone",
+      "title": "Phone",
+      "icon": "phone.png",
+      "url": "https://en.m.wikipedia.org/wiki/phone",
+      "dock": false
+    },
+    {
+      "id": "app-settings",
+      "title": "Settings",
+      "icon": "settings.png",
+      "url": "https://en.m.wikipedia.org/wiki/settings",
+      "dock": false,
+      "badge": 1
+    },
+    {
+      "id": "app-files",
+      "title": "Files",
+      "icon": "files.png",
+      "url": "https://en.m.wikipedia.org/wiki/files",
+      "dock": false
+    },
+    {
+      "id": "app-gallery",
+      "title": "Gallery",
+      "icon": "gallery.png",
+      "url": "https://en.m.wikipedia.org/wiki/gallery",
+      "dock": false
+    },
+    {
+      "id": "app-terminal",
+      "title": "Terminal",
+      "icon": "terminal.png",
+      "url": "file://virt/payload/telnet.html",
+      "dock": false
+    },
+    {
+      "id": "app-messaging",
+      "title": "Messaging",
+      "icon": "messaging.png",
+      "url": "https://en.m.wikipedia.org/wiki/messaging",
+      "dock": false
+    },
+    {
+      "id": "app-music",
+      "title": "Music",
+      "icon": "music.png",
+      "url": "https://en.m.wikipedia.org/wiki/music",
+      "dock": false
+    },
+    {
+      "id": "app-collections",
+      "title": "extra option for ...",
+      "icon": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Red_Apple.jpg/1280px-Red_Apple.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Red_Apple.jpg/1280px-Red_Apple.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+      "dock": false
+    },
+    {
+      "id": "app-youtube",
+      "title": "YouTube",
+      "icon": "youtube.png",
+      "url": "https://en.m.wikipedia.org/wiki/youtube",
+      "dock": false
+    },
+    {
+      "id": "app-camera",
+      "title": "Camera",
+      "icon": "camera.png",
+      "url": "https://en.m.wikipedia.org/wiki/camera",
+      "dock": true
+    },
+    {
+      "id": "app-wikipedia",
+      "title": "Wikipedia",
+      "icon": "wikipedia.png",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "dock": false
+    },
+    {
+      "id": "app-clock",
+      "title": "Clock",
+      "icon": "clock.png",
+      "url": "https://en.wikipedia.org/wiki/clock",
+      "dock": false
+    },
+    {
+      "id": "app-calendar",
+      "title": "Calendar",
+      "icon": "calendar.png",
+      "url": "https://en.wikipedia.org/wiki/calendar",
+      "dock": false
+    },
+    {
+      "id": "app-downloads",
+      "title": "Downloads",
+      "icon": "files.png",
+      "url": "https://en.m.wikipedia.org/wiki/Download",
+      "dock": false
+    }
+  ]
+</script>
+
+<script>
+  /**
+   * ============================================================================
+   * 1. JSON APP LOADER
+   * 2. DYNAMIC PER-APP .app-window & <iframe> CREATION (openAppWindows Map)
+   * ============================================================================
+   */
+  const STORAGE_KEY_APPS_JSON = 'os_launcher_apps_json_v1';
+  const SWITCHER_SCALE = 0.56;
+
+  let APP_CONFIG = [];
+  const appConfigById = new Map();
+  const iconButtonsById = new Map();
+
+  /**
+   * openAppWindows: Map<appId, WindowRecord>
+   * Each entry holds a dynamically created .app-window DOM element and its dedicated <iframe>.
+   */
+  const openAppWindows = new Map();
+
+  /**
+   * Order of open app IDs displayed in the horizontal App Switcher carousel.
+   * Every ID in switcherOrder corresponds to a live WindowRecord in openAppWindows.
+   */
+  let switcherOrder = [];
+  let switcherActiveIndex = 0;
+
+  const mainAppGridScroll = document.getElementById('main-app-grid-scroll');
+  const mainAppGrid = document.getElementById('main-app-grid');
+  const appWindowsStage = document.getElementById('app-windows-stage');
+  const backdropDimmer = document.getElementById('backdrop-dimmer');
+  const swipeHomeZone = document.getElementById('swipe-home-zone');
+  const homescreenGestureZone = document.getElementById('homescreen-gesture-zone');
+  const homeIndicatorPill = document.getElementById('home-indicator-pill');
+  const gestureHintLabel = document.getElementById('gesture-hint-label');
+  const gestureHintText = document.getElementById('gesture-hint-text');
+  const holdProgressWrap = document.getElementById('hold-progress-wrap');
+  const holdProgressBar = document.getElementById('hold-progress-bar');
+  const gestureDragShield = document.getElementById('gesture-drag-shield');
+  const homeStage = document.getElementById('home-stage');
+
+  const appSwitcher = document.getElementById('app-switcher');
+  const switcherIconsStrip = document.getElementById('switcher-icons-strip');
+  const switcherEmptyState = document.getElementById('switcher-empty-state');
+  //const warmDemoAppsBtn = document.getElementById('warm-demo-apps-btn');
+  const closeEmptySwitcherBtn = document.getElementById('close-empty-switcher-btn');
+  const openSwitcherBtn = document.getElementById('open-switcher-btn');
+  const switcherCountLabel = document.getElementById('switcher-count-label');
+
+  const islandDot = document.getElementById('island-dot');
+  const islandStatus = document.getElementById('island-status');
+
+  const jsonConfigModal = document.getElementById('json-config-modal');
+  const jsonConfigTextarea = document.getElementById('json-config-textarea');
+  const jsonModalError = document.getElementById('json-modal-error');
+  const openJsonModalBtn = document.getElementById('open-json-modal-btn');
+  const closeJsonModalBtn = document.getElementById('close-json-modal-btn');
+  const cancelJsonBtn = document.getElementById('cancel-json-btn');
+  const applyJsonBtn = document.getElementById('apply-json-btn');
+  const resetJsonBtn = document.getElementById('reset-json-btn');
+
+  function buildFallbackPngUrl(title) {
+    return `none.png`;
+  }
+
+  function normalizeAppsArray(rawArray) {
+    if (!Array.isArray(rawArray) || rawArray.length === 0) {
+      throw new Error('JSON root must be a non-empty array of app objects.');
+    }
+    const seenIds = new Set();
+    return rawArray.map((item, idx) => {
+      let baseId = String(item.id || `app-${idx + 1}`).trim();
+      let id = baseId;
+      if (seenIds.has(id)) {
+        id = `${baseId}-${idx + 1}`;
+      }
+      seenIds.add(id);
+      const title = String(item.title || id).trim();
+      const url = String(item.url || 'https://example.com').trim();
+      const icon = String(item.icon || buildFallbackPngUrl(title)).trim();
+      const badge = item.badge !== undefined && item.badge !== null && item.badge !== '' ? String(item.badge) : '';
+      return { id, title, icon, url, badge };
+    });
+  }
+
+  function getDefaultAppsJsonText() {
+    return document.getElementById('default-apps-json').textContent.trim();
+  }
+
+  async function loadInitialAppConfig() {
+    return normalizeAppsArray(JSON.parse(getDefaultAppsJsonText()));
+  }
+
+  function updateLiveIframeCounterAndDots() {
+    const count = openAppWindows.size;
+    switcherCountLabel.textContent = `Switcher (${count} Iframe${count === 1 ? '' : 's'})`;
+    iconButtonsById.forEach((btn, id) => {
+      btn.classList.toggle('is-running', openAppWindows.has(id));
+    });
+  }
+
+  function renderConfiguredIcons() {
+    mainAppGrid.innerHTML = '';
+    iconButtonsById.clear();
+    appConfigById.clear();
+
+    APP_CONFIG.forEach((app) => {
+      appConfigById.set(app.id, app);
+      const isDock = false;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'app-cell';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'app-icon';
+      if (openAppWindows.has(app.id)) {
+        btn.classList.add('is-running');
+      }
+      btn.dataset.appId = app.id;
+      btn.dataset.appTitle = app.title;
+      btn.dataset.url = app.url;
+      btn.dataset.icon = app.icon;
+      btn.setAttribute('aria-label', app.title);
+
+      const badgeHtml = app.badge ? `<span class="os-badge">${app.badge}</span>` : '';
+      const fallbackSrc = buildFallbackPngUrl(app.title);
+
+      if (app.title == "Clock") {
+        iconEl = `
+            <div class="clock-bezel">
+              <div class="clock-dial">
+
+                <div class="hand hour-hand" id="hour"></div>
+                <div class="hand minute-hand" id="minute"></div>
+                <div class="hand second-hand" id="second"></div>
+                <div class="center-cap"></div>
+                <div class="glass-glare"></div>
+              </div>
+            </div>
+            `;
+
+
+        let hourHand = null;
+        let minuteHand = null;
+        let secondHand = null;
+
+        function updateClock() {
+          while (!secondHand || !minuteHand || !hourHand) {
+            hourHand = document.getElementById('hour');
+            minuteHand = document.getElementById('minute');
+            secondHand = document.getElementById('second');
+          }
+
+          const now = new Date();
+          const hours = now.getHours();
+          const minutes = now.getMinutes();
+          const seconds = now.getSeconds();
+          const ms = now.getMilliseconds();
+
+          // Mechanical sweep math for hands
+          const secondsDeg = (seconds * 6) + (ms * 0.006);
+          const minutesDeg = (minutes * 6) + (seconds * 0.1);
+          const hoursDeg = ((hours % 12) * 30) + (minutes * 0.5);
+
+          secondHand.style.transform = `rotate(${secondsDeg}deg)`;
+          minuteHand.style.transform = `rotate(${minutesDeg}deg)`;
+          hourHand.style.transform = `rotate(${hoursDeg}deg)`;
+
+          requestAnimationFrame(updateClock);
+        }
+
+        // Start mechanical ticking framework
+        requestAnimationFrame(updateClock);
+      } else {
+        iconEl = `<img src="${app.icon}" alt="${app.title}" decoding="async" onerror="this.onerror=null;this.src='${fallbackSrc}';" />`;
+      }
+
+      btn.innerHTML = `
+          ${badgeHtml}
+          <span class="live-task-dot" title="Dedicated .app-window & iframe alive in #app-windows-stage"></span>
+          <div class="icon-stage-slot">
+            <div class="slot-hint-layer">
+              <div class="slot-hint-ghost-art">
+                <img src="${app.icon}" alt="" decoding="async" onerror="this.onerror=null;this.src='${fallbackSrc}';" />
+              </div>
+              <div class="slot-hint-reticle"></div>
+            </div>
+            <div class="icon-artwork">${iconEl}</div>
+          </div>
+        `;
+
+      btn.addEventListener('click', () => openAppFromIcon(btn));
+      iconButtonsById.set(app.id, btn);
+      wrapper.appendChild(btn);
+
+
+      const label = document.createElement('span');
+      label.className = 'icon-label';
+      label.textContent = app.title;
+      wrapper.appendChild(label);
+      mainAppGrid.appendChild(wrapper);
+    });
+
+    updateLiveIframeCounterAndDots();
+  }
+
+  /**
+   * ============================================================================
+   * DYNAMIC PER-APP WINDOW & IFRAME CREATION (NO REUSED IFRAME!)
+   * Creates a dedicated .app-window and <iframe id="iframe-..."> once per opened app.
+   * ============================================================================
+   */
+  function setWindowRadiusMode(winEl, mode) {
+    winEl.classList.remove('radius-icon', 'radius-drag', 'radius-switcher', 'radius-open');
+    winEl.classList.add(mode);
+  }
+
+  function createAppWindow(app) {
+    if (openAppWindows.has(app.id)) {
+      return openAppWindows.get(app.id);
+    }
+
+    const fallbackSrc = buildFallbackPngUrl(app.title);
+    const winEl = document.createElement('div');
+    winEl.className = 'app-window radius-icon no-transition';
+    winEl.dataset.appId = app.id;
+    winEl.setAttribute('role', 'dialog');
+    winEl.setAttribute('aria-label', `${app.title} Window`);
+
+    // a) .window-status-bar showing PNG icon, title, and live <iframe id="iframe-..."> badge
+
+    /*
+    const statusBar = document.createElement('div');
+    statusBar.className = 'window-status-bar';
+
+    const titleGroup = document.createElement('div');
+    titleGroup.className = 'window-title-group';
+
+    const miniIcon = document.createElement('img');
+    miniIcon.className = 'window-mini-icon';
+    miniIcon.src = app.icon;
+    miniIcon.alt = '';
+    miniIcon.decoding = 'async';
+    miniIcon.onerror = () => {
+      miniIcon.onerror = null;
+      miniIcon.src = fallbackSrc;
+    };
+
+    const titleText = document.createElement('span');
+    titleText.className = 'window-title-text';
+    titleText.textContent = app.title;
+
+    const iframeBadge = document.createElement('span');
+    iframeBadge.className = 'window-iframe-badge';
+    iframeBadge.textContent = `<iframe id="iframe-${app.id}">`;
+
+    titleGroup.appendChild(miniIcon);
+    titleGroup.appendChild(titleText);
+    titleGroup.appendChild(iframeBadge);
+
+    const actionsGroup = document.createElement('div');
+    actionsGroup.className = 'window-actions';
+
+    const reloadBtn = document.createElement('button');
+    reloadBtn.type = 'button';
+    reloadBtn.className = 'chrome-btn';
+    reloadBtn.title = 'Explicitly Reload this App Iframe';
+    reloadBtn.textContent = '↻';
+
+    const extLink = document.createElement('a');
+    extLink.href = app.url;
+    extLink.target = '_blank';
+    extLink.rel = 'noopener noreferrer';
+    extLink.className = 'chrome-btn';
+    extLink.title = 'Open URL in new tab';
+    extLink.textContent = '↗';
+
+    const minimizeBtn = document.createElement('button');
+    minimizeBtn.type = 'button';
+    minimizeBtn.className = 'chrome-btn';
+    minimizeBtn.title = 'Minimize into icon (preserves this iframe in memory)';
+    minimizeBtn.textContent = 'Minimize ↙';
+
+    actionsGroup.appendChild(reloadBtn);
+    actionsGroup.appendChild(extLink);
+    actionsGroup.appendChild(minimizeBtn);
+
+    statusBar.appendChild(titleGroup);
+    statusBar.appendChild(actionsGroup);
+    */
+
+    // Window body holding the dynamically created <iframe>, loader, and switcher shield
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'window-body';
+
+    const loaderEl = document.createElement('div');
+    loaderEl.className = 'window-loader visible';
+
+    loaderEl.innerHTML = '<img width=100 height=100 src="Cat.gif" />'
+
+    /*
+    loaderEl.innerHTML = `
+      <img width=100 height=100 src="Cat.gif" />
+      <div style="font-weight: 600; font-size: 14px;">Loading ${app.title}...</div>
+      <div class="loader-caption">${app.url}</div>
+    `;
+    */
+
+    // b) .app-live-iframe created dynamically via document.createElement('iframe')
+    const iframeEl = document.createElement('iframe');
+    iframeEl.id = `iframe-${app.id}`;
+    iframeEl.className = 'app-live-iframe';
+    iframeEl.dataset.appId = app.id;
+    iframeEl.title = `${app.title} Live Iframe`;
+    iframeEl.referrerPolicy = 'no-referrer';
+
+    // c) .window-switcher-shield so dragging/tapping/swiping up in the App Switcher isn't swallowed by the iframe
+    const shieldEl = document.createElement('div');
+    shieldEl.className = 'window-switcher-shield';
+    shieldEl.dataset.appId = app.id;
+
+    bodyEl.appendChild(loaderEl);
+    bodyEl.appendChild(iframeEl);
+    bodyEl.appendChild(shieldEl);
+
+    // d) .window-icon-overlay (opaque icon card used ONLY when morphing to/from the Homescreen icon slot)
+    const iconOverlayEl = document.createElement('div');
+    iconOverlayEl.className = 'window-icon-overlay no-transition';
+    const overlayImg = document.createElement('img');
+    overlayImg.src = app.icon;
+    overlayImg.alt = app.title;
+    overlayImg.decoding = 'async';
+    overlayImg.onerror = () => {
+      overlayImg.onerror = null;
+      overlayImg.src = fallbackSrc;
+    };
+    iconOverlayEl.appendChild(overlayImg);
+
+    //winEl.appendChild(statusBar);
+    winEl.appendChild(bodyEl);
+    winEl.appendChild(iconOverlayEl);
+
+    // Append once to #app-windows-stage — never reparented!
+    appWindowsStage.appendChild(winEl);
+
+    const record = {
+      appId: app.id,
+      app,
+      winEl,
+      iframeEl,
+      loaderEl,
+      shieldEl,
+      iconOverlayEl,
+      srcInitialized: false,
+      loaded: false
+    };
+
+    iframeEl.addEventListener('load', () => {
+      record.loaded = true;
+      loaderEl.classList.remove('visible');
+    });
+
+    /*
+    reloadBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      record.loaded = false;
+      loaderEl.classList.add('visible');
+      iframeEl.src = app.url;
+    });
+
+    minimizeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeAppId === app.id && (appState === 'OPEN' || appState === 'EXPANDING')) {
+        closeAppIntoIcon();
+      }
+    });
+    */
+
+    openAppWindows.set(app.id, record);
+
+    // Add to switcherOrder if not already present
+    if (!switcherOrder.includes(app.id)) {
+      switcherOrder.unshift(app.id);
+      switcherActiveIndex = 0;
+    }
+
+    updateLiveIframeCounterAndDots();
+    return record;
+  }
+
+  /**
+   * Initializes iframe.src = app.url ONLY ONCE across the entire lifetime of the WindowRecord.
+   */
+  function ensureWindowIframeSrcInitialized(record) {
+    if (!record || record.srcInitialized) return;
+    record.srcInitialized = true;
+    record.iframeEl.src = record.app.url;
+  }
+
+  /**
+   * Removes a dynamically created .app-window and its <iframe> from #app-windows-stage
+   * ONLY when swiped up to force-close in the App Switcher (or removed via JSON config).
+   */
+  function destroyAppWindow(appId) {
+    const record = openAppWindows.get(appId);
+    if (!record) return;
+
+    try {
+      record.iframeEl.src = 'about:blank';
+    } catch (_) {}
+    record.winEl.remove();
+    openAppWindows.delete(appId);
+
+    switcherOrder = switcherOrder.filter((id) => id !== appId);
+    const btn = iconButtonsById.get(appId);
+    if (btn) {
+      btn.classList.remove('is-open', 'ready-to-suck', 'is-running');
+    }
+
+    if (activeAppId === appId) {
+      activeAppId = null;
+      activeWindowRecord = null;
+      activeIconBtn = null;
+      activeSlotEl = null;
+    }
+
+    updateLiveIframeCounterAndDots();
+  }
+
+  let vw = window.innerWidth;
+  let vh = window.innerHeight;
+  let baseIconSize = 64;
+  let baseIconRadius = 16;
+  let speedMultiplier = 1;
+
+  // App Switcher card geometry: each live .app-window is scaled by SWITCHER_SCALE (0.56)
+  let cardW = 220;
+  let cardH = 400;
+  let cardGap = 2;
+  let cardTop = 96;
+  let centerCardLeft = 80;
+
+  function updateTimingVariables() {
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--morph-duration', `${Math.round(300 * speedMultiplier)}ms`);
+    rootStyle.setProperty('--fade-open-duration', `${Math.round(180 * speedMultiplier)}ms`);
+    rootStyle.setProperty('--fade-close-duration', `${Math.round(210 * speedMultiplier)}ms`);
+  }
+
+  /**
+   * Updates viewport & App Switcher card geometry variables on load and resize.
+   */
+  function updateViewportMetrics() {
+    vw = Math.max(1, window.innerWidth);
+    vh = Math.max(1, window.innerHeight);
+
+    const firstSlot = document.querySelector('.icon-stage-slot');
+    if (firstSlot) {
+      const r = firstSlot.getBoundingClientRect();
+      if (r.width > 0) {
+        baseIconSize = r.width;
+        baseIconRadius = baseIconSize >= 68 ? 18 : 16;
+      }
+    }
+
+    // Each live .app-window (vw x vh) scales by SWITCHER_SCALE (0.56) in the App Switcher
+    cardW = Math.round(vw * SWITCHER_SCALE);
+    cardH = Math.round(vh * SWITCHER_SCALE);
+    cardGap = Math.max(20, Math.round(vw * 0.06));
+    cardTop = Math.max(78, Math.round(vh * 0.13));
+    centerCardLeft = Math.round((vw - cardW) * 0.5);
+
+    const rx = (baseIconRadius * vw) / baseIconSize;
+    const ry = (baseIconRadius * vh) / baseIconSize;
+
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--vw', `${vw}px`);
+    rootStyle.setProperty('--vh', `${vh}px`);
+    rootStyle.setProperty('--card-w', `${cardW}px`);
+    rootStyle.setProperty('--card-h', `${cardH}px`);
+    rootStyle.setProperty('--card-gap', `${cardGap}px`);
+    rootStyle.setProperty('--card-top', `${cardTop}px`);
+    rootStyle.setProperty('--shell-icon-rx', `${rx.toFixed(1)}px`);
+    rootStyle.setProperty('--shell-icon-ry', `${ry.toFixed(1)}px`);
+
+    if (appState === 'SWITCHER') {
+      layoutSwitcherWindows(switcherActiveIndex, 0, false);
+    }
+  }
+
+  /**
+   * Reads the live viewport coordinates of an app's .icon-stage-slot ONCE right before
+   * starting an open, drag, or close transition (before any DOM style writes so there is
+   * zero layout thrashing during the 60fps CSS compositor transition).
+   * Automatically accounts for both inner container scrollTop (#main-app-grid-scroll)
+   * and window.scrollY document scrolling.
+   */
+  function getLiveSlotRect(appId, ensureVisible = false) {
+    const btn = iconButtonsById.get(appId) || activeIconBtn;
+    const slotEl = btn ? btn.querySelector('.icon-stage-slot') : activeSlotEl;
+
+    vw = Math.max(1, window.innerWidth);
+    vh = Math.max(1, window.innerHeight);
+
+    if (!slotEl) {
+      const fallbackLeft = (vw - baseIconSize) * 0.5;
+      const fallbackTop = (vh - baseIconSize) * 0.5;
+      const sx = baseIconSize / vw;
+      const sy = baseIconSize / vh;
+      return {
+        left: fallbackLeft,
+        top: fallbackTop,
+        width: baseIconSize,
+        height: baseIconSize,
+        centerX: vw * 0.5,
+        centerY: vh * 0.5,
+        sx,
+        sy,
+        shellTransform: `translate3d(${fallbackLeft.toFixed(2)}px, ${fallbackTop.toFixed(2)}px, 0px) scale3d(${sx.toFixed(5)}, ${sy.toFixed(5)}, 1)`
+      };
+    }
+
+    if (ensureVisible) {
+      const initialRect = slotEl.getBoundingClientRect();
+      const containerRect = mainAppGridScroll
+              ? mainAppGridScroll.getBoundingClientRect()
+              : { top: 50, bottom: vh - 30 };
+
+      if (initialRect.top < containerRect.top || initialRect.bottom > containerRect.bottom) {
+        slotEl.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
+    }
+
+    const r = slotEl.getBoundingClientRect();
+    const w = r.width || baseIconSize;
+    const h = r.height || baseIconSize;
+    const sx = w / vw;
+    const sy = h / vh;
+
+    return {
+      left: r.left,
+      top: r.top,
+      width: w,
+      height: h,
+      centerX: r.left + w * 0.5,
+      centerY: r.top + h * 0.5,
+      sx,
+      sy,
+      shellTransform: `translate3d(${r.left.toFixed(2)}px, ${r.top.toFixed(2)}px, 0px) scale3d(${sx.toFixed(5)}, ${sy.toFixed(5)}, 1)`
+    };
+  }
+
+  let activeIconBtn = null;
+  let activeSlotEl = null;
+  let activeAppId = null;
+  let activeWindowRecord = null;
+  // States: IDLE | EXPANDING | OPEN | DRAGGING | SNAP_BACK | CLOSING | TO_SWITCHER | SWITCHER
+  let appState = 'IDLE';
+  let isDraggingHomeBar = false;
+
+  /**
+   * Cancels any in-flight transitionend listener / fallback timer on an element.
+   */
+  function clearTransitionFallback(element) {
+    if (element && element._transitionFallbackCleanup) {
+      element._transitionFallbackCleanup();
+      element._transitionFallbackCleanup = null;
+    }
+  }
+
+  /**
+   * Runs `callback` once when `element` finishes its `transform` transition, or
+   * reliably falls back after `durationMs` (default 320ms * speedMultiplier) if
+   * the browser suppresses `transitionend` (e.g., zero-delta or sub-pixel transform).
+   */
+  function withTransitionEndFallback(element, callback, durationMs = Math.round(320 * speedMultiplier)) {
+    if (!element) {
+      callback();
+      return;
+    }
+    clearTransitionFallback(element);
+
+    let settled = false;
+    let timerId = null;
+
+    const cleanup = () => {
+      element.removeEventListener('transitionend', onEnd);
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      if (element._transitionFallbackCleanup === cleanup) {
+        element._transitionFallbackCleanup = null;
+      }
+    };
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      callback();
+    };
+
+    const onEnd = (e) => {
+      if (e.target !== element || e.propertyName !== 'transform') return;
+      finish();
+    };
+
+    element._transitionFallbackCleanup = cleanup;
+    element.addEventListener('transitionend', onEnd);
+    timerId = setTimeout(finish, durationMs);
+  }
+
+  function finalizeOpenWindow(record) {
+    if (!record) return;
+    clearTransitionFallback(record.winEl);
+    appState = 'OPEN';
+    setWindowRadiusMode(record.winEl, 'radius-open');
+    record.winEl.classList.remove('no-transition', 'shield-active');
+
+    // Initialize iframe.src ONLY ONCE on first open completion so 0 frames drop during morph
+    ensureWindowIframeSrcInitialized(record);
+
+    setIslandStatus(`${record.app.title} • Live <iframe id="iframe-${record.appId}">`, '#34d399');
+  }
+
+  function finalizeCloseWindow(record) {
+    if (!record) return;
+    clearTransitionFallback(record.winEl);
+    // Hide the .app-window with visibility: hidden; opacity: 0; pointer-events: none (preserving its iframe!)
+    record.winEl.classList.add('no-transition');
+    record.winEl.classList.remove('is-visible', 'is-foreground', 'shield-active');
+    record.winEl.style.opacity = '0';
+
+    if (activeIconBtn) {
+      activeIconBtn.classList.remove('is-open', 'ready-to-suck');
+    }
+    homeStage.classList.remove('app-active');
+    swipeHomeZone.classList.remove('visible');
+
+    activeIconBtn = null;
+    activeSlotEl = null;
+    activeAppId = null;
+    activeWindowRecord = null;
+    appState = 'IDLE';
+    setIslandStatus(`Home • ${openAppWindows.size} Warm Iframe${openAppWindows.size === 1 ? '' : 's'}`, '#38bdf8');
+  }
+
+  function setIslandStatus(text, dotHex = '#38bdf8') {
+    islandStatus.textContent = text;
+    islandDot.style.background = dotHex;
+  }
+
+  function promoteAppInSwitcherOrder(appId) {
+    const existingIdx = switcherOrder.indexOf(appId);
+    if (existingIdx !== -1) {
+      switcherActiveIndex = existingIdx;
+    } else {
+      switcherOrder.unshift(appId);
+      switcherActiveIndex = 0;
+    }
+  }
+
+  /**
+   * Renders the synchronized bottom icon + red badge + title strip (#switcher-icons-strip)
+   * directly below each live scaled .app-window in the App Switcher.
+   */
+  function renderSwitcherIconsStrip() {
+    switcherIconsStrip.innerHTML = '';
+
+    if (switcherOrder.length === 0) {
+      switcherEmptyState.classList.add('visible');
+      return;
+    }
+    switcherEmptyState.classList.remove('visible');
+
+    switcherOrder.forEach((appId, index) => {
+      const app = appConfigById.get(appId);
+      if (!app) return;
+
+      const slot = document.createElement('div');
+      slot.className = 'switcher-icon-slot';
+      slot.dataset.appId = app.id;
+      slot.dataset.index = String(index);
+
+      const badgeHtml = app.badge ? `<span class="os-badge">${app.badge}</span>` : '';
+      const fallbackSrc = buildFallbackPngUrl(app.title);
+
+      slot.innerHTML = `
+          <div class="switcher-icon-box">
+            ${badgeHtml}
+            <span class="switcher-icon-art">
+              <img src="${app.icon}" alt="${app.title}" decoding="async" onerror="this.onerror=null;this.src='${fallbackSrc}';" />
+            </span>
+          </div>
+          <span class="switcher-app-title">${app.title}</span>
+        `;
+
+      slot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (appState === 'SWITCHER') {
+          openAppFromSwitcherWindow(app.id, index);
+        }
+      });
+
+      switcherIconsStrip.appendChild(slot);
+    });
+  }
+
+  function getSwitcherTrackXForIndex(index) {
+    const stride = cardW + cardGap;
+    return Math.round(centerCardLeft - index * stride);
+  }
+
+  /**
+   * Positions all open .app-window elements in the horizontal App Switcher carousel
+   * using translate3d(cardX, cardTop, 0px) scale3d(0.56, 0.56, 1) and syncs #switcher-icons-strip.
+   */
+  function layoutSwitcherWindows(targetIndex, dragOffsetX = 0, animate = true) {
+    if (switcherOrder.length === 0) {
+      switcherEmptyState.classList.add('visible');
+      return;
+    }
+    switcherEmptyState.classList.remove('visible');
+
+    switcherActiveIndex = Math.max(0, Math.min(switcherOrder.length - 1, targetIndex));
+    const baseTrackX = getSwitcherTrackXForIndex(switcherActiveIndex) + dragOffsetX;
+    const stride = cardW + cardGap;
+
+    // Sync the bottom icon strip transform
+    if (!animate) {
+      switcherIconsStrip.classList.add('no-transition');
+      switcherIconsStrip.style.transform = `translate3d(${baseTrackX.toFixed(1)}px, 0px, 0px)`;
+      void switcherIconsStrip.offsetWidth;
+      switcherIconsStrip.classList.remove('no-transition');
+    } else {
+      switcherIconsStrip.classList.remove('no-transition');
+      switcherIconsStrip.style.transform = `translate3d(${baseTrackX.toFixed(1)}px, 0px, 0px)`;
+    }
+
+    // Position each live .app-window card in the carousel
+    switcherOrder.forEach((id, idx) => {
+      const record = openAppWindows.get(id);
+      if (!record) return;
+
+      const winEl = record.winEl;
+      const cardX = baseTrackX + idx * stride;
+
+      // Ensure iframe.src is initialized so live content is visible in the card
+      ensureWindowIframeSrcInitialized(record);
+
+      // Keep icon overlay at opacity: 0 so the live iframe is visible inside the switcher card
+      record.iconOverlayEl.classList.add('no-transition');
+      record.iconOverlayEl.style.opacity = '0';
+
+      setWindowRadiusMode(winEl, 'radius-switcher');
+      winEl.classList.remove('is-foreground');
+      winEl.classList.add('is-switcher-card', 'is-visible', 'shield-active');
+
+      if (!animate) {
+        winEl.classList.add('no-transition');
+        winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, ${cardTop}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+        winEl.style.opacity = '1';
+        void winEl.offsetWidth;
+        winEl.classList.remove('no-transition');
+      } else {
+        winEl.classList.remove('no-transition');
+        winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, ${cardTop}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+        winEl.style.opacity = '1';
+      }
+    });
+  }
+
+  /**
+   * Enters the os App Switcher!
+   * All open .app-window elements become the live scaled cards in the horizontal carousel.
+   */
+  function enterAppSwitcher(fromDraggedApp = false) {
+    if (appState === 'SWITCHER' || appState === 'TO_SWITCHER') return;
+
+    cancelHoldTimer();
+    dragState.active = false;
+    dragState.hasMovedDuringGesture = false;
+    isDraggingHomeBar = false;
+    gestureDragShield.classList.remove('active');
+    homeIndicatorPill.classList.remove('threshold-reached', 'switcher-ready');
+    swipeHomeZone.classList.remove('visible');
+
+    if (activeAppId && openAppWindows.has(activeAppId)) {
+      promoteAppInSwitcherOrder(activeAppId);
+    }
+
+    renderSwitcherIconsStrip();
+
+    homeStage.classList.add('switcher-hidden', 'app-active');
+    appSwitcher.classList.add('visible');
+    backdropDimmer.classList.remove('no-transition');
+    backdropDimmer.style.opacity = '0.35';
+
+    if (switcherOrder.length === 0) {
+      appState = 'SWITCHER';
+      setIslandStatus('App Switcher (0 open iframes)', '#38bdf8');
+      return;
+    }
+
+    const baseTrackX = getSwitcherTrackXForIndex(switcherActiveIndex);
+    const stride = cardW + cardGap;
+
+    // Position non-active open windows into their carousel slots immediately, then animate the active one
+    switcherOrder.forEach((id, idx) => {
+      const record = openAppWindows.get(id);
+      if (!record) return;
+      const winEl = record.winEl;
+      const cardX = baseTrackX + idx * stride;
+
+      clearTransitionFallback(winEl);
+      ensureWindowIframeSrcInitialized(record);
+      record.iconOverlayEl.classList.add('no-transition');
+      record.iconOverlayEl.style.opacity = '0';
+
+      setWindowRadiusMode(winEl, 'radius-switcher');
+      winEl.classList.remove('is-foreground');
+      winEl.classList.add('is-switcher-card', 'is-visible', 'shield-active');
+
+      if (fromDraggedApp && id === activeAppId) {
+        // Animate active dragged window smoothly from finger position into its centered switcher slot
+        void winEl.offsetWidth;
+        winEl.classList.remove('no-transition');
+        winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, ${cardTop}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+        winEl.style.opacity = '1';
+      } else {
+        // Place background open windows at their carousel positions and fade them in
+        winEl.classList.add('no-transition');
+        winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, ${cardTop}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+        void winEl.offsetWidth;
+        winEl.classList.remove('no-transition');
+        winEl.style.opacity = '1';
+      }
+    });
+
+    switcherIconsStrip.classList.add('no-transition');
+    switcherIconsStrip.style.transform = `translate3d(${baseTrackX.toFixed(1)}px, 0px, 0px)`;
+    void switcherIconsStrip.offsetWidth;
+    switcherIconsStrip.classList.remove('no-transition');
+
+    if (fromDraggedApp && activeWindowRecord) {
+      const record = activeWindowRecord;
+      appState = 'TO_SWITCHER';
+      withTransitionEndFallback(record.winEl, () => {
+        ensureWindowIframeSrcInitialized(record);
+        if (appState === 'TO_SWITCHER') {
+          appState = 'SWITCHER';
+        }
+      });
+    } else {
+      appState = 'SWITCHER';
+    }
+    setIslandStatus(`Switcher • ${openAppWindows.size} Live Iframe${openAppWindows.size === 1 ? '' : 's'}`, '#34d399');
+  }
+
+  /**
+   * Exits the App Switcher back to the Homescreen while keeping all .app-window iframes alive in memory.
+   */
+  function exitSwitcherToHome() {
+    appSwitcher.classList.remove('visible');
+    homeStage.classList.remove('switcher-hidden', 'app-active');
+    swipeHomeZone.classList.remove('visible');
+    backdropDimmer.classList.remove('no-transition');
+    backdropDimmer.style.opacity = '0';
+
+    // Hide all open .app-window elements in place (visibility: hidden; opacity: 0) without unloading iframes
+    openAppWindows.forEach((record) => {
+      clearTransitionFallback(record.winEl);
+      record.winEl.classList.add('no-transition');
+      record.winEl.classList.remove('is-visible', 'is-foreground', 'is-switcher-card', 'shield-active');
+      record.winEl.style.opacity = '0';
+    });
+
+    iconButtonsById.forEach((btn) => {
+      btn.classList.remove('is-open', 'ready-to-suck');
+    });
+
+    activeIconBtn = null;
+    activeSlotEl = null;
+    activeAppId = null;
+    activeWindowRecord = null;
+    appState = 'IDLE';
+    setIslandStatus(`Home • ${openAppWindows.size} Warm Iframe${openAppWindows.size === 1 ? '' : 's'}`, '#38bdf8');
+  }
+
+  /**
+   * Tapping any live .app-window card (or its icon below) in the App Switcher smoothly
+   * transitions that exact .app-window from scale3d(0.56, 0.56, 1) to fullscreen
+   * translate3d(0, 0, 0) scale3d(1, 1, 1) with zero reload and zero icon splash flash.
+   */
+  function openAppFromSwitcherWindow(appId, cardIndex) {
+    if (appState !== 'SWITCHER') return;
+
+    const record = openAppWindows.get(appId);
+    const btn = iconButtonsById.get(appId);
+    if (!record || !btn) return;
+
+    iconButtonsById.forEach((b) => {
+      if (b !== btn) b.classList.remove('is-open', 'ready-to-suck');
+    });
+
+    activeAppId = appId;
+    activeWindowRecord = record;
+    activeIconBtn = btn;
+    activeSlotEl = btn.querySelector('.icon-stage-slot');
+    btn.classList.add('is-open');
+
+    switcherActiveIndex = cardIndex;
+    appState = 'EXPANDING';
+
+    // Fade out other switcher cards while the tapped .app-window morphs to fullscreen
+    openAppWindows.forEach((otherRec, otherId) => {
+      if (otherId !== appId) {
+        clearTransitionFallback(otherRec.winEl);
+        otherRec.winEl.classList.remove('is-switcher-card', 'is-foreground', 'is-visible', 'shield-active');
+        otherRec.winEl.style.opacity = '0';
+      }
+    });
+
+    const winEl = record.winEl;
+    // Keep .window-icon-overlay at opacity: 0 so there is NEVER an icon splash flash from the switcher!
+    record.iconOverlayEl.classList.add('no-transition');
+    record.iconOverlayEl.style.opacity = '0';
+
+    winEl.classList.remove('is-switcher-card', 'no-transition');
+    winEl.classList.add('is-visible', 'is-foreground', 'shield-active');
+    setWindowRadiusMode(winEl, 'radius-switcher');
+
+    appSwitcher.classList.remove('visible');
+    homeStage.classList.remove('switcher-hidden');
+    homeStage.classList.add('app-active');
+
+    swipeHomeZone.classList.add('visible');
+    swipeHomeZone.style.opacity = '1';
+    gestureHintLabel.style.opacity = '1';
+    gestureHintText.textContent = 'Swipe up • Hold 1s for Switcher';
+
+    backdropDimmer.classList.remove('no-transition');
+    backdropDimmer.style.opacity = '1';
+
+    // Morph the tapped .app-window directly from its current switcher card transform to fullscreen
+    winEl.style.transform = 'translate3d(0px, 0px, 0px) scale3d(1, 1, 1)';
+    winEl.style.opacity = '1';
+
+    withTransitionEndFallback(winEl, () => {
+      if (appState !== 'EXPANDING' || activeWindowRecord !== record) return;
+      finalizeOpenWindow(record);
+    });
+
+    setIslandStatus(` Focusing ${record.app.title} (<iframe id="iframe-${appId}">)`, '#34d399');
+  }
+
+  /**
+   * Pure Hardware Compositor Open Transition from Homescreen Icon:
+   * Dynamically creates a dedicated .app-window + <iframe> on first launch, or re-opens
+   * the existing .app-window from its Homescreen icon slot without resetting its iframe.
+   */
+  function openAppFromIcon(btn) {
+    if (appState !== 'IDLE') return;
+
+    const app = appConfigById.get(btn.dataset.appId);
+    if (!app) return;
+
+    const slotEl = btn.querySelector('.icon-stage-slot');
+    // Read live slot coordinates ONCE before any DOM writes (accounts for current scroll offset)
+    const slot = getLiveSlotRect(app.id, false);
+
+    // Dynamically create this app's dedicated .app-window + <iframe> if not yet created
+    const record = createAppWindow(app);
+    const winEl = record.winEl;
+    const iconOverlayEl = record.iconOverlayEl;
+
+    activeIconBtn = btn;
+    activeSlotEl = slotEl;
+    activeAppId = app.id;
+    activeWindowRecord = record;
+    appState = 'EXPANDING';
+
+    promoteAppInSwitcherOrder(app.id);
+
+    btn.classList.add('is-open');
+    homeStage.classList.add('app-active');
+    swipeHomeZone.classList.add('visible');
+    swipeHomeZone.style.opacity = '1';
+    gestureHintLabel.style.opacity = '1';
+    gestureHintText.textContent = 'Swipe up • Hold 1s for Switcher';
+
+    // Ensure all other windows stay hidden in the background
+    openAppWindows.forEach((otherRec, otherId) => {
+      if (otherId !== app.id) {
+        clearTransitionFallback(otherRec.winEl);
+        otherRec.winEl.classList.remove('is-visible', 'is-foreground', 'is-switcher-card');
+      }
+    });
+
+    // Step 1: Position this app's .app-window at the exact Homescreen icon slot with icon overlay opaque
+    clearTransitionFallback(winEl);
+    winEl.classList.add('no-transition', 'is-visible', 'is-foreground', 'shield-active');
+    winEl.classList.remove('is-switcher-card');
+    iconOverlayEl.classList.remove('closing-fade');
+    iconOverlayEl.classList.add('no-transition');
+    backdropDimmer.classList.add('no-transition');
+
+    setWindowRadiusMode(winEl, 'radius-icon');
+    winEl.style.transform = slot.shellTransform;
+    winEl.style.opacity = '1';
+    iconOverlayEl.style.opacity = '1';
+    backdropDimmer.style.opacity = '0';
+
+    void winEl.offsetWidth;
+
+    // Step 2: Hand off 100% of the open morph to the C++ Hardware Compositor Thread
+    winEl.classList.remove('no-transition');
+    iconOverlayEl.classList.remove('no-transition');
+    backdropDimmer.classList.remove('no-transition');
+
+    winEl.style.transform = 'translate3d(0px, 0px, 0px) scale3d(1, 1, 1)';
+    iconOverlayEl.style.opacity = '0';
+    backdropDimmer.style.opacity = '1';
+
+    withTransitionEndFallback(winEl, () => {
+      if (appState !== 'EXPANDING' || activeWindowRecord !== record) return;
+      finalizeOpenWindow(record);
+    });
+
+    setIslandStatus(`Opening ${app.title} (<iframe id="iframe-${app.id}">)...`, '#38bdf8');
+  }
+
+  /**
+   * Pure Hardware Compositor Suction Close Transition into Homescreen Icon:
+   * Sucks the active .app-window back into its exact .icon-stage-slot coordinates, then
+   * hides it with visibility: hidden; opacity: 0; pointer-events: none so its <iframe> stays alive.
+   */
+  function closeAppIntoIcon() {
+    if (!activeWindowRecord || !activeIconBtn || !activeSlotEl || appState === 'IDLE' || appState === 'CLOSING') return;
+
+    cancelHoldTimer();
+    const record = activeWindowRecord;
+    // Ensure the target icon slot is scrolled into view and read its live viewport rect ONCE before DOM writes
+    const slot = getLiveSlotRect(activeAppId, true);
+
+    const winEl = record.winEl;
+    const iconOverlayEl = record.iconOverlayEl;
+
+    appState = 'CLOSING';
+    winEl.classList.add('shield-active');
+    homeIndicatorPill.classList.remove('threshold-reached', 'switcher-ready');
+    activeIconBtn.classList.remove('ready-to-suck');
+    swipeHomeZone.style.opacity = '0';
+
+    setWindowRadiusMode(winEl, 'radius-icon');
+
+    winEl.classList.remove('no-transition');
+    iconOverlayEl.classList.add('closing-fade');
+    backdropDimmer.classList.remove('no-transition');
+
+    winEl.style.transform = slot.shellTransform;
+    iconOverlayEl.style.opacity = '1';
+    backdropDimmer.style.opacity = '0';
+
+    withTransitionEndFallback(winEl, () => {
+      if (appState !== 'CLOSING' || activeWindowRecord !== record) return;
+      finalizeCloseWindow(record);
+    });
+
+    setIslandStatus(`Minimizing ${record.app.title} (iframe preserved)...`, '#38bdf8');
+  }
+
+  /**
+   * Pure Hardware Compositor Snap-Back Transition when swipe-up is released below threshold.
+   * Uses withTransitionEndFallback so even if the transform delta is 0px, appState never gets stuck.
+   */
+  function snapAppBackToFullscreen() {
+    if (!activeWindowRecord || (appState !== 'DRAGGING' && appState !== 'OPEN')) return;
+
+    cancelHoldTimer();
+    const record = activeWindowRecord;
+    const winEl = record.winEl;
+    const iconOverlayEl = record.iconOverlayEl;
+    const targetTransform = 'translate3d(0px, 0px, 0px) scale3d(1, 1, 1)';
+
+    homeIndicatorPill.classList.remove('threshold-reached', 'switcher-ready');
+    if (activeIconBtn) activeIconBtn.classList.remove('ready-to-suck');
+    swipeHomeZone.style.opacity = '1';
+    gestureHintLabel.style.opacity = '1';
+    gestureHintText.textContent = 'Swipe up • Hold 1s for Switcher';
+
+    // If the window transform is already identical to fullscreen, settle synchronously
+    if (winEl.style.transform === targetTransform) {
+      iconOverlayEl.classList.remove('no-transition');
+      backdropDimmer.classList.remove('no-transition');
+      iconOverlayEl.style.opacity = '0';
+      backdropDimmer.style.opacity = '1';
+      finalizeOpenWindow(record);
+      return;
+    }
+
+    appState = 'SNAP_BACK';
+    winEl.classList.add('shield-active');
+
+    winEl.classList.remove('no-transition');
+    iconOverlayEl.classList.remove('no-transition');
+    backdropDimmer.classList.remove('no-transition');
+
+    winEl.style.transform = targetTransform;
+    iconOverlayEl.style.opacity = '0';
+    backdropDimmer.style.opacity = '1';
+
+    withTransitionEndFallback(winEl, () => {
+      if (appState !== 'SNAP_BACK' || activeWindowRecord !== record) return;
+      finalizeOpenWindow(record);
+    });
+  }
+
+  const snapBackToFullscreen = snapAppBackToFullscreen;
+
+  /**
+   * ============================================================================
+   * SWIPE UP + 1-SECOND HOLD GESTURE ENGINE (Open .app-window & Homescreen)
+   * - 4px movement deadzone (`hasMovedDuringGesture`) so clicking/tapping the
+   *   home bar never mutates transforms or gets stuck waiting for transitionend.
+   * - 26px touch-jitter tolerance radius so holding a thumb steady on a budget
+   *   phone never accidentally resets the timer.
+   * ============================================================================
+   */
+  const GESTURE_MOVE_DEADZONE = 4;
+  const SUCTION_DISTANCE_THRESHOLD = 90;
+  const SUCTION_VELOCITY_THRESHOLD = -0.55;
+  const HOLD_FOR_SWITCHER_MS = 400;
+  const HOLD_MIN_UPWARD_DY = 28;
+  const HOLD_JITTER_RADIUS = 26;
+
+  let dragState = {
+    active: false,
+    hasMovedDuringGesture: false,
+    fromHomeScreen: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocityY: 0,
+    latestClientX: 0,
+    latestClientY: 0,
+    currentDeltaY: 0,
+    dragRafPending: false,
+    lastDismissState: false,
+    holdAnchorX: 0,
+    holdAnchorY: 0,
+    holdStartTime: 0,
+    holdTimerId: null,
+    holdProgressRaf: null,
+    cachedSlotRect: null
+  };
+
+  function updateHoldProgressVisual() {
+    if (!dragState.active || !dragState.holdStartTime) return;
+    const elapsed = performance.now() - dragState.holdStartTime;
+    const ratio = Math.min(1, elapsed / HOLD_FOR_SWITCHER_MS);
+    holdProgressBar.style.transform = `scaleX(${ratio.toFixed(3)})`;
+
+    if (ratio < 1 && dragState.holdTimerId) {
+      dragState.holdProgressRaf = requestAnimationFrame(updateHoldProgressVisual);
+    }
+  }
+
+  function startOrMaintainHoldTimer(clientX, clientY, upwardDelta) {
+    if (upwardDelta < HOLD_MIN_UPWARD_DY) {
+      cancelHoldTimer();
+      return;
+    }
+
+    const distFromAnchor = Math.hypot(
+            clientX - dragState.holdAnchorX,
+            clientY - dragState.holdAnchorY
+    );
+
+    if (!dragState.holdTimerId || distFromAnchor > HOLD_JITTER_RADIUS) {
+      if (dragState.holdTimerId) clearTimeout(dragState.holdTimerId);
+      if (dragState.holdProgressRaf) cancelAnimationFrame(dragState.holdProgressRaf);
+
+      dragState.holdAnchorX = clientX;
+      dragState.holdAnchorY = clientY;
+      dragState.holdStartTime = performance.now();
+
+      holdProgressWrap.classList.add('active');
+      holdProgressBar.style.transform = 'scaleX(0)';
+      gestureHintLabel.style.opacity = '1';
+      gestureHintText.textContent = 'Hold 1s for App Switcher...';
+      setIslandStatus('Hold steady 1s for App Switcher...', '#34d399');
+
+      dragState.holdProgressRaf = requestAnimationFrame(updateHoldProgressVisual);
+
+      dragState.holdTimerId = setTimeout(() => {
+        dragState.holdTimerId = null;
+        if (!dragState.active) return;
+        homeIndicatorPill.classList.add('switcher-ready');
+        enterAppSwitcher(!dragState.fromHomeScreen);
+      }, HOLD_FOR_SWITCHER_MS);
+    }
+  }
+
+  function cancelHoldTimer() {
+    if (dragState.holdTimerId) {
+      clearTimeout(dragState.holdTimerId);
+      dragState.holdTimerId = null;
+    }
+    if (dragState.holdProgressRaf) {
+      cancelAnimationFrame(dragState.holdProgressRaf);
+      dragState.holdProgressRaf = null;
+    }
+    dragState.holdStartTime = 0;
+    holdProgressWrap.classList.remove('active');
+    holdProgressBar.style.transform = 'scaleX(0)';
+  }
+
+  function beginBottomBarGesture(e, fromHomeScreen) {
+    if (fromHomeScreen && appState !== 'IDLE') return;
+    if (!fromHomeScreen && (appState !== 'OPEN' || !activeWindowRecord)) return;
+    if (e.button !== undefined && e.button !== 0) return;
+
+    e.preventDefault();
+
+    isDraggingHomeBar = true;
+    dragState.active = true;
+    dragState.hasMovedDuringGesture = false;
+    dragState.fromHomeScreen = fromHomeScreen;
+    dragState.pointerId = e.pointerId;
+    dragState.startX = e.clientX;
+    dragState.startY = e.clientY;
+    dragState.lastY = e.clientY;
+    dragState.latestClientX = e.clientX;
+    dragState.latestClientY = e.clientY;
+    dragState.lastTime = performance.now();
+    dragState.velocityY = 0;
+    dragState.currentDeltaY = 0;
+    dragState.dragRafPending = false;
+    dragState.lastDismissState = false;
+    dragState.holdAnchorX = e.clientX;
+    dragState.holdAnchorY = e.clientY;
+    dragState.cachedSlotRect = null;
+
+    if (!fromHomeScreen) {
+      try {
+        swipeHomeZone.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    } else {
+      try {
+        homescreenGestureZone.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+  }
+
+  function updateDragFrame() {
+    dragState.dragRafPending = false;
+    if (!dragState.active || !dragState.hasMovedDuringGesture) return;
+
+    const upwardDelta = Math.max(0, dragState.startY - dragState.latestClientY);
+    const horizontalDelta = dragState.latestClientX - dragState.startX;
+    dragState.currentDeltaY = upwardDelta;
+
+    startOrMaintainHoldTimer(dragState.latestClientX, dragState.latestClientY, upwardDelta);
+
+    if (dragState.fromHomeScreen || !activeWindowRecord) {
+      return;
+    }
+
+    const progress = Math.min(1, upwardDelta / (vh * 0.55));
+    const scale = Math.max(0.46, 1 - progress * 0.48);
+
+    let pullX = 0;
+    let pullY = 0;
+    const slot = dragState.cachedSlotRect;
+    if (slot) {
+      pullX = (slot.centerX - vw * 0.5) * (progress * 0.28);
+      pullY = (slot.centerY - vh * 0.5) * (progress * 0.18);
+    }
+
+    const tx = (vw * (1 - scale)) * 0.5 + horizontalDelta * 0.55 + pullX;
+    const ty = (vh * (1 - scale)) * 0.5 - upwardDelta * 0.42 + pullY;
+
+    // Mutate ONLY transform on the active .app-window GPU compositor layer
+    activeWindowRecord.winEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0px) scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
+
+    const willDismiss =
+            upwardDelta > SUCTION_DISTANCE_THRESHOLD ||
+            dragState.velocityY < SUCTION_VELOCITY_THRESHOLD;
+
+    if (willDismiss !== dragState.lastDismissState) {
+      dragState.lastDismissState = willDismiss;
+      homeIndicatorPill.classList.toggle('threshold-reached', willDismiss);
+      if (activeIconBtn) {
+        activeIconBtn.classList.toggle('ready-to-suck', willDismiss);
+      }
+    }
+  }
+
+  function onGesturePointerMove(e) {
+    if (!dragState.active) return;
+    if (dragState.pointerId !== null && e.pointerId !== undefined && e.pointerId !== dragState.pointerId) return;
+
+    const totalMoveDist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+    if (!dragState.hasMovedDuringGesture) {
+      // Ignore clicks/micro-taps within the 4px deadzone so transforms are never mutated
+      if (totalMoveDist <= GESTURE_MOVE_DEADZONE) {
+        return;
+      }
+      dragState.hasMovedDuringGesture = true;
+      gestureDragShield.classList.add('active');
+
+      if (!dragState.fromHomeScreen && activeWindowRecord) {
+        clearTransitionFallback(activeWindowRecord.winEl);
+        // Measure live slot coordinates ONCE when actual drag movement begins
+        dragState.cachedSlotRect = getLiveSlotRect(activeAppId, true);
+        appState = 'DRAGGING';
+        activeWindowRecord.winEl.classList.add('no-transition', 'shield-active');
+        activeWindowRecord.iconOverlayEl.classList.add('no-transition');
+        setWindowRadiusMode(activeWindowRecord.winEl, 'radius-drag');
+      }
+    }
+
+    e.preventDefault();
+
+    const now = performance.now();
+    const dt = Math.max(1, now - dragState.lastTime);
+    const dyStep = e.clientY - dragState.lastY;
+    dragState.velocityY = 0.7 * dragState.velocityY + 0.3 * (dyStep / dt);
+    dragState.lastY = e.clientY;
+    dragState.lastTime = now;
+    dragState.latestClientX = e.clientX;
+    dragState.latestClientY = e.clientY;
+
+    if (!dragState.dragRafPending) {
+      dragState.dragRafPending = true;
+      requestAnimationFrame(updateDragFrame);
+    }
+  }
+
+  function onGesturePointerUp(e) {
+    if (!dragState.active) return;
+    if (e && e.pointerId !== undefined && dragState.pointerId !== null && e.pointerId !== dragState.pointerId) return;
+
+    const wasFromHome = dragState.fromHomeScreen;
+    const didMove = dragState.hasMovedDuringGesture;
+    const capturedPointerId = dragState.pointerId;
+
+    isDraggingHomeBar = false;
+    dragState.active = false;
+    dragState.hasMovedDuringGesture = false;
+    dragState.pointerId = null;
+    dragState.dragRafPending = false;
+    cancelHoldTimer();
+
+    if (capturedPointerId !== null) {
+      try {
+        if (swipeHomeZone.hasPointerCapture && swipeHomeZone.hasPointerCapture(capturedPointerId)) {
+          swipeHomeZone.releasePointerCapture(capturedPointerId);
+        }
+      } catch (_) {}
+      try {
+        if (homescreenGestureZone.hasPointerCapture && homescreenGestureZone.hasPointerCapture(capturedPointerId)) {
+          homescreenGestureZone.releasePointerCapture(capturedPointerId);
+        }
+      } catch (_) {}
+    }
+
+    gestureDragShield.classList.remove('active');
+
+    // Simple click/tap on the home bar (< 4px movement): restore state synchronously!
+    if (!didMove) {
+      if (wasFromHome) {
+        if (appState !== 'SWITCHER') appState = 'IDLE';
+      } else if (activeWindowRecord) {
+        appState = 'OPEN';
+        activeWindowRecord.winEl.classList.remove('no-transition', 'shield-active');
+        setWindowRadiusMode(activeWindowRecord.winEl, 'radius-open');
+      }
+      return;
+    }
+
+    if (wasFromHome) {
+      if (dragState.currentDeltaY > 75 && appState === 'IDLE') {
+        enterAppSwitcher(false);
+      }
+      return;
+    }
+
+    const shouldDismiss =
+            dragState.currentDeltaY > SUCTION_DISTANCE_THRESHOLD ||
+            dragState.velocityY < SUCTION_VELOCITY_THRESHOLD;
+
+    if (shouldDismiss) {
+      closeAppIntoIcon();
+    } else {
+      snapAppBackToFullscreen();
+    }
+  }
+
+  swipeHomeZone.addEventListener('pointerdown', (e) => beginBottomBarGesture(e, false));
+  homescreenGestureZone.addEventListener('pointerdown', (e) => beginBottomBarGesture(e, true));
+  swipeHomeZone.addEventListener('lostpointercapture', onGesturePointerUp);
+  homescreenGestureZone.addEventListener('lostpointercapture', onGesturePointerUp);
+  window.addEventListener('pointermove', onGesturePointerMove, { passive: false });
+  window.addEventListener('pointerup', onGesturePointerUp);
+  window.addEventListener('pointercancel', onGesturePointerUp);
+
+  /**
+   * ============================================================================
+   * LIVE .app-window APP SWITCHER CAROUSEL GESTURE ENGINE:
+   * - Horizontal drag scrolls all live scaled .app-window elements + #switcher-icons-strip.
+   * - Vertical swipe up on any .app-window flicks it off the top and calls destroyAppWindow(appId).
+   * - Tap on any .app-window card or its icon below morphs that .app-window fullscreen.
+   * ============================================================================
+   */
+  let switcherGesture = {
+    active: false,
+    axis: null, // 'x' | 'y' | null
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    lastTime: 0,
+    vx: 0,
+    vy: 0,
+    baseTrackX: 0,
+    targetAppId: null,
+    targetIndex: -1,
+    targetRecord: null
+  };
+
+  function beginSwitcherPointerDown(e) {
+    if (appState !== 'SWITCHER') return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest('#switcher-empty-state button') || e.target.closest('.status-header')) return;
+
+    const winEl = e.target.closest('.app-window.is-switcher-card');
+    const iconSlotEl = e.target.closest('.switcher-icon-slot');
+
+    let targetAppId = null;
+    let targetIndex = -1;
+    if (winEl) {
+      targetAppId = winEl.dataset.appId;
+      targetIndex = switcherOrder.indexOf(targetAppId);
+    } else if (iconSlotEl) {
+      targetAppId = iconSlotEl.dataset.appId;
+      targetIndex = parseInt(iconSlotEl.dataset.index, 10);
+    }
+
+    switcherGesture.active = true;
+    switcherGesture.axis = null;
+    switcherGesture.startX = e.clientX;
+    switcherGesture.startY = e.clientY;
+    switcherGesture.lastX = e.clientX;
+    switcherGesture.lastY = e.clientY;
+    switcherGesture.lastTime = performance.now();
+    switcherGesture.vx = 0;
+    switcherGesture.vy = 0;
+    switcherGesture.baseTrackX = getSwitcherTrackXForIndex(switcherActiveIndex);
+    switcherGesture.targetAppId = targetAppId;
+    switcherGesture.targetIndex = targetIndex;
+    switcherGesture.targetRecord = targetAppId ? openAppWindows.get(targetAppId) : null;
+
+    switcherIconsStrip.classList.add('no-transition');
+    openAppWindows.forEach((rec) => rec.winEl.classList.add('no-transition'));
+  }
+
+  window.addEventListener('pointerdown', beginSwitcherPointerDown);
+
+  window.addEventListener('pointermove', (e) => {
+    if (!switcherGesture.active || appState !== 'SWITCHER') return;
+
+    const dx = e.clientX - switcherGesture.startX;
+    const dy = e.clientY - switcherGesture.startY;
+    const now = performance.now();
+    const dt = Math.max(1, now - switcherGesture.lastTime);
+
+    switcherGesture.vx = 0.7 * switcherGesture.vx + 0.3 * ((e.clientX - switcherGesture.lastX) / dt);
+    switcherGesture.vy = 0.7 * switcherGesture.vy + 0.3 * ((e.clientY - switcherGesture.lastY) / dt);
+    switcherGesture.lastX = e.clientX;
+    switcherGesture.lastY = e.clientY;
+    switcherGesture.lastTime = now;
+
+    if (!switcherGesture.axis) {
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+        switcherGesture.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      } else {
+        return;
+      }
+    }
+
+    e.preventDefault();
+    const stride = cardW + cardGap;
+
+    if (switcherGesture.axis === 'x') {
+      const nextTrackX = switcherGesture.baseTrackX + dx;
+      switcherIconsStrip.style.transform = `translate3d(${nextTrackX.toFixed(1)}px, 0px, 0px)`;
+      switcherOrder.forEach((id, idx) => {
+        const rec = openAppWindows.get(id);
+        if (!rec) return;
+        const cardX = nextTrackX + idx * stride;
+        rec.winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, ${cardTop}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+      });
+    } else if (switcherGesture.axis === 'y' && switcherGesture.targetRecord) {
+      const clampedDy = Math.min(24, dy);
+      const cardX = switcherGesture.baseTrackX + switcherGesture.targetIndex * stride;
+      const cardY = cardTop + clampedDy;
+      const fade = Math.max(0.15, 1 - Math.max(0, -clampedDy) / (cardH * 0.85));
+      switcherGesture.targetRecord.winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, ${cardY.toFixed(1)}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+      switcherGesture.targetRecord.winEl.style.opacity = fade.toFixed(2);
+    }
+  }, { passive: false });
+
+  function finishSwitcherGesture(e) {
+    if (!switcherGesture.active) return;
+    switcherGesture.active = false;
+
+    const totalDx = e.clientX - switcherGesture.startX;
+    const totalDy = e.clientY - switcherGesture.startY;
+
+    switcherIconsStrip.classList.remove('no-transition');
+    openAppWindows.forEach((rec) => rec.winEl.classList.remove('no-transition'));
+
+    // Tap without drag -> open tapped .app-window or dismiss switcher if empty background tapped
+    if (!switcherGesture.axis && Math.hypot(totalDx, totalDy) < 10) {
+      if (switcherGesture.targetAppId && switcherGesture.targetIndex !== -1) {
+        openAppFromSwitcherWindow(switcherGesture.targetAppId, switcherGesture.targetIndex);
+      } else if (switcherOrder.length > 0) {
+        exitSwitcherToHome();
+      }
+      return;
+    }
+
+    const stride = cardW + cardGap;
+
+    if (switcherGesture.axis === 'x') {
+      const projectedDx = totalDx + switcherGesture.vx * 160;
+      const indexDelta = -Math.round(projectedDx / (stride * 0.65));
+      layoutSwitcherWindows(switcherActiveIndex + indexDelta, 0, true);
+    } else if (switcherGesture.axis === 'y' && switcherGesture.targetRecord) {
+      const shouldDestroyWindow = totalDy < -85 || switcherGesture.vy < -0.55;
+      if (shouldDestroyWindow && switcherGesture.targetAppId) {
+        const closedId = switcherGesture.targetAppId;
+        const closedIdx = switcherGesture.targetIndex;
+        const closedRec = switcherGesture.targetRecord;
+        const cardX = switcherGesture.baseTrackX + closedIdx * stride;
+
+        // Flick the live .app-window off the top of the screen, then destroy its DOM node & iframe
+        closedRec.winEl.style.transform = `translate3d(${cardX.toFixed(1)}px, -${vh}px, 0px) scale3d(${SWITCHER_SCALE}, ${SWITCHER_SCALE}, 1)`;
+        closedRec.winEl.style.opacity = '0';
+
+        setTimeout(() => {
+          destroyAppWindow(closedId);
+          if (switcherOrder.length === 0) {
+            exitSwitcherToHome();
+          } else {
+            renderSwitcherIconsStrip();
+            layoutSwitcherWindows(Math.min(switcherActiveIndex, switcherOrder.length - 1), 0, true);
+            setIslandStatus(`Closed iframe • ${openAppWindows.size} remaining`, '#38bdf8');
+          }
+        }, 230);
+      } else {
+        layoutSwitcherWindows(switcherActiveIndex, 0, true);
+      }
+    }
+  }
+
+  window.addEventListener('pointerup', finishSwitcherGesture);
+  window.addEventListener('pointercancel', finishSwitcherGesture);
+
+  // Quick helper in empty switcher state to spawn 3 live app windows immediately
+
+  /*
+  warmDemoAppsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ['app-e', 'app-up', 'app-mail'].forEach((id) => {
+      const app = appConfigById.get(id);
+      if (app) {
+        const rec = createAppWindow(app);
+        ensureWindowIframeSrcInitialized(rec);
+      }
+    });
+    switcherActiveIndex = Math.min(1, Math.max(0, switcherOrder.length - 1));
+    renderSwitcherIconsStrip();
+    layoutSwitcherWindows(switcherActiveIndex, 0, true);
+    setIslandStatus(`Spawned ${openAppWindows.size} Live App Iframes`, '#34d399');
+  });
+  */
+
+  closeEmptySwitcherBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    exitSwitcherToHome();
+  });
+
+  openSwitcherBtn.addEventListener('click', () => {
+    if (appState === 'SWITCHER') {
+      exitSwitcherToHome();
+    } else if (appState === 'OPEN') {
+      enterAppSwitcher(true);
+    } else if (appState === 'IDLE') {
+      enterAppSwitcher(false);
+    }
+  });
+
+  /**
+   * ============================================================================
+   * LIVE JSON CONFIG MODAL HANDLERS
+   * ============================================================================
+   */
+  function openJsonConfigModal() {
+    jsonConfigTextarea.value = JSON.stringify(APP_CONFIG, null, 2);
+    jsonModalError.textContent = '';
+    jsonConfigModal.classList.add('visible');
+  }
+
+  function closeJsonConfigModal() {
+    jsonConfigModal.classList.remove('visible');
+  }
+
+  openJsonModalBtn.addEventListener('click', openJsonConfigModal);
+  closeJsonModalBtn.addEventListener('click', closeJsonConfigModal);
+  cancelJsonBtn.addEventListener('click', closeJsonConfigModal);
+
+  applyJsonBtn.addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse(jsonConfigTextarea.value);
+      const normalized = normalizeAppsArray(parsed);
+      APP_CONFIG = normalized;
+
+      // Destroy any open .app-window whose app ID was removed or URL changed
+      const nextById = new Map(normalized.map((a) => [a.id, a]));
+      Array.from(openAppWindows.keys()).forEach((id) => {
+        const nextApp = nextById.get(id);
+        const rec = openAppWindows.get(id);
+        if (!nextApp || (rec && rec.app.url !== nextApp.url)) {
+          destroyAppWindow(id);
+        }
+      });
+
+      if (appState === 'SWITCHER') {
+        exitSwitcherToHome();
+      } else if (appState !== 'IDLE') {
+        closeAppIntoIcon();
+      }
+
+      renderConfiguredIcons();
+      updateViewportMetrics();
+      closeJsonConfigModal();
+      setIslandStatus('Loaded updated JSON config', '#34d399');
+    } catch (err) {
+      jsonModalError.textContent = err.message || 'Invalid JSON syntax.';
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (appState === 'SWITCHER') {
+        exitSwitcherToHome();
+      } else if (appState === 'OPEN' || appState === 'EXPANDING') {
+        closeAppIntoIcon();
+      } else if (appState == 'IDLE') {
+        enterAppSwitcher(true);
+      }
+    }
+  });
+
+  document.querySelectorAll('.speed-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      speedMultiplier = parseFloat(btn.dataset.speed) || 1;
+      updateTimingVariables();
+      document.querySelectorAll('.speed-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  window.addEventListener('resize', () => {
+    updateViewportMetrics();
+    if (appState === 'OPEN' && activeWindowRecord) {
+      activeWindowRecord.winEl.classList.add('no-transition');
+      activeWindowRecord.winEl.style.transform = 'translate3d(0px, 0px, 0px) scale3d(1, 1, 1)';
+    }
+  });
+
+  function updateClock() {
+    const now = new Date();
+    const h = now.getHours() % 12 || 12;
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
+    document.getElementById('status-clock').textContent = `${h}:${m} ${ampm}`;
+  }
+
+  async function bootstrapLauncher() {
+    APP_CONFIG = await loadInitialAppConfig();
+    renderConfiguredIcons();
+    updateViewportMetrics();
+    updateTimingVariables();
+    updateClock();
+    setInterval(updateClock, 15000);
+  }
+
+  bootstrapLauncher();
+</script>
+
+<script>
+  // Select the element you want to make fullscreen (e.g., the whole page)
+  const targetElement = document.documentElement;
+
+  targetElement.addEventListener('touchstart', (event) => {
+    // event.touches lists all active touch points currently on the screen
+    if (event.touches.length >= 5) {
+      // Prevent default browser behavior (like zooming or system gestures)
+      event.preventDefault();
+
+      toggleFullscreen(targetElement);
+    }
+  }, { passive: false }); // 'passive: false' allows event.preventDefault() to work
+
+  function toggleFullscreen(element) {
+    // Check if the document is already in fullscreen mode
+    if (!document.fullscreenElement) {
+      element.requestFullscreen()
+              .then(() => {
+                console.log("Entered fullscreen successfully!");
+              })
+              .catch((err) => {
+                console.error(`Error attempting to enable fullscreen: ${err.message}`);
+              });
+    } else {
+      // Optional: Exit fullscreen if 3 fingers touch again while already fullscreen
+      document.exitFullscreen();
+    }
+  }
+</script>
+</body>
+</html>

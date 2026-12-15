@@ -198,7 +198,7 @@ fly_task_manager = shared_library(
 )
 
 flycompact = executable(
-    'flycompact',
+    'fly',
     copy_cef,
     sources: [
         'src/main.cpp',
@@ -211,6 +211,7 @@ flycompact = executable(
         'src/fly_displayhandler.cpp',
         'src/fly_rendermanager.cpp',
         'src/fly_processmessage.cpp',
+        'src/CompositorBridge.h',
         'src/keybinds.cpp',
     ],
     include_directories: [

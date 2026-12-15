@@ -21,7 +21,8 @@ class fly_displayhandler : public CefDisplayHandler {
             }
 
             if (level >= LOGSEVERITY_ERROR) {
-                showToast(m, 2);
+                std::cout << "\033[30;48;2;255;165;0mflytask created error: " << message.ToString() << "\033[0m";
+                //showToast(m, 2);
             }
 
             return false;

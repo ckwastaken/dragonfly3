@@ -1,5 +1,7 @@
 #include <iostream>
 
+#include "CompositorBridge.h"
+
 void info() {
     std::cout << "flycompact: The DRAGONFLY multi-call binary!\n"
                 "(copyright) ckwastaken 2026\n\n"
@@ -26,9 +28,12 @@ void info() {
 #include <future>
 
 #include "twlconnector.h"
+#include "g_bridge.h"
 
 std::mutex inputMutex;
 std::queue<std::string> inputQueue;
+
+twl_callbacks cbs = CompositorBridge::instance().make_callbacks();
 
 void readInputWorker() {
     std::string line;
@@ -57,10 +62,8 @@ int main(int argc, char* argv[]) {
         inputThread.detach();
 
         while (true) {
-
-
             std::thread twl_thread([argc, argv]() {
-                wayland_main(0, nullptr);
+                twl_run(nullptr, &cbs);
             });
 
             const char* wayland_display = twl_wait_until_ready();
@@ -70,6 +73,7 @@ int main(int argc, char* argv[]) {
             }
 
             // Point flycompact / CEF to TinyWL's Wayland socket
+            setenv("DISPLAY", "", 1);
             setenv("WAYLAND_DISPLAY", wayland_display, 1);
             setenv("XDG_CURRENT_DESKTOP", "MyCompositor", 1);
             setenv("XDG_SESSION_TYPE", "wayland", 1);
