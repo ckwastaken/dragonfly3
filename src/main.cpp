@@ -30,6 +30,30 @@ void info() {
 #include "twlconnector.h"
 #include "g_bridge.h"
 
+#include <csignal>
+#include <unistd.h>
+
+static void crash_handler(int sig) {
+    // Async-signal-safe: terminate immediately without running destructors
+    const char msg[] = "\n[FATAL] Crash detected, forcing immediate exit.\n";
+    ssize_t unused = write(STDERR_FILENO, msg, sizeof(msg) - 1);
+    (void)unused;
+    _exit(128 + sig);
+}
+
+static void install_crash_handlers() {
+    struct sigaction sa = {};
+    sa.sa_handler = crash_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESETHAND; // Prevent infinite loop if handler itself faults
+
+    sigaction(SIGSEGV, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr);
+    sigaction(SIGBUS,  &sa, nullptr);
+    sigaction(SIGFPE,  &sa, nullptr);
+    sigaction(SIGILL,  &sa, nullptr);
+}
+
 std::mutex inputMutex;
 std::queue<std::string> inputQueue;
 
@@ -52,6 +76,9 @@ int main(int argc, char* argv[]) {
     std::string applet = argv[1];
 
     if (applet == "gui") {
+        // only sometimes necessary
+        // (void)std::system("sudo systemctl freeze orchard-buttons"); // one line fix for certain iPhone models
+
         if (isfly && std::string(isfly) == "yes") {
             std::cout << "\033[41mWARNING!!!\033[0m\n";
             std::cout << "\033[41mdo NOT run flygui inside of itself!\033[0m\n";
