@@ -350,11 +350,11 @@ static void wake_outputs(struct tinywl_server *server) {
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wlr_output *wlr_output = output->wlr_output;
 
+		/* 1. Commit the power-on / modeset state (like Sway's output_config apply) */
 		struct wlr_output_state state;
 		wlr_output_state_init(&state);
 		wlr_output_state_set_enabled(&state, true);
 
-		/* Force a full DRM modeset by explicitly re-applying the mode */
 		struct wlr_output_mode *mode = wlr_output->current_mode;
 		if (mode == NULL) {
 			mode = wlr_output_preferred_mode(wlr_output);
@@ -365,19 +365,19 @@ static void wake_outputs(struct tinywl_server *server) {
 			wlr_output_state_set_custom_mode(&state, 720, 1600, 0);
 		}
 
-		/* Force full damage and attach a fresh scanout buffer from the scene */
-		struct wlr_scene_output *scene_output =
-			wlr_scene_get_scene_output(server->scene, wlr_output);
-		if (scene_output != NULL) {
-			wlr_scene_output_build_state(scene_output, &state, NULL);
-		}
-
 		if (!wlr_output_commit_state(wlr_output, &state)) {
-			wlr_log(WLR_ERROR, "Failed to commit wake modeset on %s", wlr_output->name);
+			wlr_log(WLR_ERROR, "Failed to re-enable output %s", wlr_output->name);
 		}
 		wlr_output_state_finish(&state);
 
-		/* Restart the frame loop so clients resume rendering */
+		/* 2. Force full-screen damage so wlr_scene actually renders a new buffer */
+		struct wlr_scene_output *scene_output =
+			wlr_scene_get_scene_output(server->scene, wlr_output);
+		if (scene_output != NULL) {
+			wlr_damage_ring_add_whole(&scene_output->damage_ring);
+		}
+
+		/* 3. Trigger output_frame to render and commit the damaged scene */
 		wlr_output_schedule_frame(wlr_output);
 	}
 }
