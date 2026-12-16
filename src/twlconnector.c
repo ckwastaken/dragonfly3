@@ -324,6 +324,7 @@ static void toggle_outputs(struct tinywl_server *server) {
 	}
 }
 
+
 static void set_outputs_power(struct tinywl_server *server, bool on) {
 	if (video == on) {
 		return;
