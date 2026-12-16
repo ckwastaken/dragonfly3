@@ -295,6 +295,35 @@ static void focus_toplevel(struct tinywl_toplevel *toplevel) {
 	}
 }
 
+static void toggle_outputs(struct tinywl_server *server) {
+	video = !video;
+
+	struct tinywl_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		struct wlr_output_state state;
+		wlr_output_state_init(&state);
+		wlr_output_state_set_enabled(&state, video);
+
+		if (video) {
+			if (output->wlr_output->current_mode != NULL) {
+				wlr_output_state_set_mode(&state, output->wlr_output->current_mode);
+			}
+			struct wlr_scene_output *scene_output =
+				wlr_scene_get_scene_output(server->scene, output->wlr_output);
+			if (scene_output != NULL) {
+				wlr_scene_output_build_state(scene_output, &state, NULL);
+			}
+		}
+
+		wlr_output_commit_state(output->wlr_output, &state);
+		wlr_output_state_finish(&state);
+
+		if (video) {
+			wlr_output_schedule_frame(output->wlr_output);
+		}
+	}
+}
+
 static void wake_outputs(struct tinywl_server *server) {
 	if (video) {
 		return;
