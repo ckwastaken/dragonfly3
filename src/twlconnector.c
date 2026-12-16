@@ -342,25 +342,6 @@ static void wake_outputs(struct tinywl_server *server) {
 	}
 }
 
-static void output_frame(struct wl_listener *listener, void *data) {
-	if (!video) {
-		return;
-	}
-	struct tinywl_output *output = wl_container_of(listener, output, frame);
-	struct wlr_scene_output *scene_output =
-		wlr_scene_get_scene_output(output->server->scene, output->wlr_output);
-
-	bool ok = wlr_scene_output_commit(scene_output, NULL);
-	if (!ok) {
-		fprintf(stderr, "[TWL-FRAME] wlr_scene_output_commit failed on %s\n",
-			output->wlr_output->name);
-	}
-
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	wlr_scene_output_send_frame_done(scene_output, &now);
-}
-
 static void sleep_outputs(struct tinywl_server *server) {
 	if (!video) {
 		return;
@@ -941,6 +922,27 @@ static void server_cursor_touch_frame(struct wl_listener *listener, void *data) 
 /* -------------------------------------------------------------------------
  * Output Handling
  * ------------------------------------------------------------------------- */
+
+static void output_frame(struct wl_listener *listener, void *data) {
+	if (!video) {
+		return;
+	}
+	struct tinywl_output *output = wl_container_of(listener, output, frame);
+	struct wlr_scene_output *scene_output =
+		wlr_scene_get_scene_output(output->server->scene, output->wlr_output);
+
+	bool ok = wlr_scene_output_commit(scene_output, NULL);
+	if (!ok) {
+		fprintf(stderr, "[TWL-FRAME] wlr_scene_output_commit failed on %s\n",
+			output->wlr_output->name);
+	}
+
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	wlr_scene_output_send_frame_done(scene_output, &now);
+}
+
+/*
 static void output_frame(struct wl_listener *listener, void *data) {
 	if (!video) {
 		return;
@@ -958,6 +960,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	wlr_scene_output_send_frame_done(scene_output, &now);
 }
+*/
 
 static void output_request_state(struct wl_listener *listener, void *data) {
 	struct tinywl_output *output = wl_container_of(listener, output, request_state);
