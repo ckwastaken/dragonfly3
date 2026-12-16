@@ -609,7 +609,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 				return;
 			}
 			if (syms[i] == XKB_KEY_XF86AudioRaiseVolume) {
-				toggle_outputs(keyboard->server);
+				sleep_outputs(server);
 				return;
 			}
 			if (syms[i] == XKB_KEY_XF86AudioLowerVolume) {
