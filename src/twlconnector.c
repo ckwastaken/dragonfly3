@@ -600,14 +600,18 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		for (int i = 0; i < nsyms; i++) {
-			if (syms[i] == XKB_KEY_XF86PowerOff) {
-				sleep_outputs(server);
-				return;
-			}
+
 			if (syms[i] == XKB_KEY_XF86AudioMute) {
 				twl_exit();
 				return;
 			}
+
+			/*
+			if (syms[i] == XKB_KEY_XF86PowerOff) {
+				sleep_outputs(server);
+				return;
+			}
+
 			if (syms[i] == XKB_KEY_XF86AudioRaiseVolume) {
 				sleep_outputs(server);
 				return;
@@ -616,6 +620,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 				toggle_outputs(keyboard->server);
 				return;
 			}
+			*/
 		}
 	}
 
