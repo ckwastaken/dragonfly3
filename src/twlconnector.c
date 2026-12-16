@@ -324,12 +324,70 @@ static void toggle_outputs(struct tinywl_server *server) {
 	}
 }
 
-
-static void set_outputs_power(struct tinywl_server *server, bool on) {
-	if (video == on) {
+static void sleep_outputs(struct tinywl_server *server) {
+	if (!video) {
 		return;
 	}
-	toggle_outputs(server);
+	video = false;
+
+	struct tinywl_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		struct wlr_output_state state;
+		wlr_output_state_init(&state);
+		wlr_output_state_set_enabled(&state, false);
+		wlr_output_commit_state(output->wlr_output, &state);
+		wlr_output_state_finish(&state);
+	}
+}
+
+static void wake_outputs(struct tinywl_server *server) {
+	if (video) {
+		return;
+	}
+	video = true;
+
+	struct tinywl_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		struct wlr_output *wlr_output = output->wlr_output;
+
+		struct wlr_output_state state;
+		wlr_output_state_init(&state);
+		wlr_output_state_set_enabled(&state, true);
+
+		/* Force a full DRM modeset by explicitly re-applying the mode */
+		struct wlr_output_mode *mode = wlr_output->current_mode;
+		if (mode == NULL) {
+			mode = wlr_output_preferred_mode(wlr_output);
+		}
+		if (mode != NULL) {
+			wlr_output_state_set_mode(&state, mode);
+		} else if (wlr_output_is_wl(wlr_output)) {
+			wlr_output_state_set_custom_mode(&state, 720, 1600, 0);
+		}
+
+		/* Force full damage and attach a fresh scanout buffer from the scene */
+		struct wlr_scene_output *scene_output =
+			wlr_scene_get_scene_output(server->scene, wlr_output);
+		if (scene_output != NULL) {
+			wlr_scene_output_build_state(scene_output, &state, NULL);
+		}
+
+		if (!wlr_output_commit_state(wlr_output, &state)) {
+			wlr_log(WLR_ERROR, "Failed to commit wake modeset on %s", wlr_output->name);
+		}
+		wlr_output_state_finish(&state);
+
+		/* Restart the frame loop so clients resume rendering */
+		wlr_output_schedule_frame(wlr_output);
+	}
+}
+
+static void set_outputs_power(struct tinywl_server *server, bool on) {
+	if (on) {
+		wake_outputs(server);
+	} else {
+		sleep_outputs(server);
+	}
 }
 
 /* -------------------------------------------------------------------------
@@ -529,13 +587,21 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	uint32_t keycode = event->keycode + 8;
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 
+	/* Wake on ANY key press while the screen is off, and swallow the key */
+	if (!video) {
+		if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+			wake_outputs(server);
+		}
+		return;
+	}
+
 	const xkb_keysym_t *syms;
 	int nsyms = xkb_state_key_get_syms(keyboard->wlr_keyboard->xkb_state, keycode, &syms);
 
 	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		for (int i = 0; i < nsyms; i++) {
 			if (syms[i] == XKB_KEY_XF86PowerOff) {
-				toggle_outputs(keyboard->server);
+				sleep_outputs(server);
 				return;
 			}
 			if (syms[i] == XKB_KEY_XF86AudioMute) {
@@ -553,17 +619,13 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		}
 	}
 
-	if (!video) {
-		return;
-	}
-
 	bool handled = false;
 	if ((modifiers & WLR_MODIFIER_ALT) &&
 			event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		for (int i = 0; i < nsyms; i++) {
 			handled = handle_keybinding(server, syms[i]);
 		}
-	}
+			}
 
 	if (!handled) {
 		wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
