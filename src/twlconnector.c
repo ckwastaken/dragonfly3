@@ -333,15 +333,8 @@ static void wake_outputs(struct tinywl_server *server) {
 	struct tinywl_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wlr_output *wlr_output = output->wlr_output;
-		struct wlr_scene_output *scene_output =
-			wlr_scene_get_scene_output(server->scene, wlr_output);
 
-		/* Force wlr_scene to mark the entire output area dirty */
-		if (output->bg_rect) {
-			wlr_scene_node_set_enabled(&output->bg_rect->node, false);
-			wlr_scene_node_set_enabled(&output->bg_rect->node, true);
-		}
-
+		/* Step 1: Enable the CRTC and mode FIRST (without attaching a scene buffer yet) */
 		struct wlr_output_state state;
 		wlr_output_state_init(&state);
 		wlr_output_state_set_enabled(&state, true);
@@ -356,17 +349,19 @@ static void wake_outputs(struct tinywl_server *server) {
 			wlr_output_state_set_custom_mode(&state, 720, 1600, 0);
 		}
 
-		bool built = false;
-		if (scene_output != NULL) {
-			built = wlr_scene_output_build_state(scene_output, &state, NULL);
-		}
-		bool has_buf = (state.committed & WLR_OUTPUT_STATE_BUFFER) != 0;
 		bool committed = wlr_output_commit_state(wlr_output, &state);
 		wlr_output_state_finish(&state);
 
-		fprintf(stderr, "[TWL-WAKE] output=%s built=%d has_buf=%d committed=%d enabled=%d\n",
-			wlr_output->name, built, has_buf, committed, wlr_output->enabled);
+		fprintf(stderr, "[TWL-WAKE] output=%s committed=%d enabled=%d\n",
+			wlr_output->name, committed, wlr_output->enabled);
 
+		/* Step 2: Now that wlr_output->enabled is true, force full scene damage */
+		if (output->bg_rect) {
+			wlr_scene_node_set_enabled(&output->bg_rect->node, false);
+			wlr_scene_node_set_enabled(&output->bg_rect->node, true);
+		}
+
+		/* Step 3: Schedule output_frame() to render and commit the fresh buffer */
 		wlr_output_schedule_frame(wlr_output);
 	}
 }
@@ -1304,7 +1299,7 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
  * Library Entry Point
  * ------------------------------------------------------------------------- */
 int twl_run(const char *startup_cmd, const twl_callbacks *callbacks) {
-	wlr_log_init(WLR_ERROR, NULL);
+	wlr_log_init(WLR_DEBUG, NULL);
 	if (callbacks) {
 		g_callbacks = *callbacks;
 	} else {
