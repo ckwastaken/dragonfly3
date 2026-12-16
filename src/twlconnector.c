@@ -295,33 +295,70 @@ static void focus_toplevel(struct tinywl_toplevel *toplevel) {
 	}
 }
 
-static void toggle_outputs(struct tinywl_server *server) {
-	video = !video;
+static void wake_outputs(struct tinywl_server *server) {
+	if (video) {
+		return;
+	}
+	video = true;
 
 	struct tinywl_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
+		struct wlr_output *wlr_output = output->wlr_output;
+		struct wlr_scene_output *scene_output =
+			wlr_scene_get_scene_output(server->scene, wlr_output);
+
+		/* Force wlr_scene to mark the entire output area dirty */
+		if (output->bg_rect) {
+			wlr_scene_node_set_enabled(&output->bg_rect->node, false);
+			wlr_scene_node_set_enabled(&output->bg_rect->node, true);
+		}
+
 		struct wlr_output_state state;
 		wlr_output_state_init(&state);
-		wlr_output_state_set_enabled(&state, video);
+		wlr_output_state_set_enabled(&state, true);
 
-		if (video) {
-			if (output->wlr_output->current_mode != NULL) {
-				wlr_output_state_set_mode(&state, output->wlr_output->current_mode);
-			}
-			struct wlr_scene_output *scene_output =
-				wlr_scene_get_scene_output(server->scene, output->wlr_output);
-			if (scene_output != NULL) {
-				wlr_scene_output_build_state(scene_output, &state, NULL);
-			}
+		struct wlr_output_mode *mode = wlr_output->current_mode;
+		if (mode == NULL) {
+			mode = wlr_output_preferred_mode(wlr_output);
+		}
+		if (mode != NULL) {
+			wlr_output_state_set_mode(&state, mode);
+		} else if (wlr_output_is_wl(wlr_output)) {
+			wlr_output_state_set_custom_mode(&state, 720, 1600, 0);
 		}
 
-		wlr_output_commit_state(output->wlr_output, &state);
+		bool built = false;
+		if (scene_output != NULL) {
+			built = wlr_scene_output_build_state(scene_output, &state, NULL);
+		}
+		bool has_buf = (state.committed & WLR_OUTPUT_STATE_BUFFER) != 0;
+		bool committed = wlr_output_commit_state(wlr_output, &state);
 		wlr_output_state_finish(&state);
 
-		if (video) {
-			wlr_output_schedule_frame(output->wlr_output);
-		}
+		fprintf(stderr, "[TWL-WAKE] output=%s built=%d has_buf=%d committed=%d enabled=%d\n",
+			wlr_output->name, built, has_buf, committed, wlr_output->enabled);
+
+		wlr_output_schedule_frame(wlr_output);
 	}
+}
+
+static void output_frame(struct wl_listener *listener, void *data) {
+	if (!video) {
+		return;
+	}
+	struct tinywl_output *output = wl_container_of(listener, output, frame);
+	struct wlr_scene_output *scene_output =
+		wlr_scene_get_scene_output(output->server->scene, output->wlr_output);
+
+	bool ok = wlr_scene_output_commit(scene_output, NULL);
+	if (!ok) {
+		fprintf(stderr, "[TWL-FRAME] wlr_scene_output_commit failed on %s\n",
+			output->wlr_output->name);
+	}
+
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	wlr_scene_output_send_frame_done(scene_output, &now);
 }
 
 static void sleep_outputs(struct tinywl_server *server) {
@@ -337,48 +374,6 @@ static void sleep_outputs(struct tinywl_server *server) {
 		wlr_output_state_set_enabled(&state, false);
 		wlr_output_commit_state(output->wlr_output, &state);
 		wlr_output_state_finish(&state);
-	}
-}
-
-static void wake_outputs(struct tinywl_server *server) {
-	if (video) {
-		return;
-	}
-	video = true;
-
-	struct tinywl_output *output;
-	wl_list_for_each(output, &server->outputs, link) {
-		struct wlr_output *wlr_output = output->wlr_output;
-
-		/* 1. Commit the power-on / modeset state (like Sway's output_config apply) */
-		struct wlr_output_state state;
-		wlr_output_state_init(&state);
-		wlr_output_state_set_enabled(&state, true);
-
-		struct wlr_output_mode *mode = wlr_output->current_mode;
-		if (mode == NULL) {
-			mode = wlr_output_preferred_mode(wlr_output);
-		}
-		if (mode != NULL) {
-			wlr_output_state_set_mode(&state, mode);
-		} else if (wlr_output_is_wl(wlr_output)) {
-			wlr_output_state_set_custom_mode(&state, 720, 1600, 0);
-		}
-
-		if (!wlr_output_commit_state(wlr_output, &state)) {
-			wlr_log(WLR_ERROR, "Failed to re-enable output %s", wlr_output->name);
-		}
-		wlr_output_state_finish(&state);
-
-		/* 2. Force full-screen damage so wlr_scene actually renders a new buffer */
-		struct wlr_scene_output *scene_output =
-			wlr_scene_get_scene_output(server->scene, wlr_output);
-		if (scene_output != NULL) {
-			wlr_damage_ring_add_whole(&scene_output->damage_ring);
-		}
-
-		/* 3. Trigger output_frame to render and commit the damaged scene */
-		wlr_output_schedule_frame(wlr_output);
 	}
 }
 
